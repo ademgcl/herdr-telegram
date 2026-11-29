@@ -1,5 +1,5 @@
 use crate::{
-    herdr::client::{create_workspace, get_agent, list_agents, list_workspaces, spawn_agent},
+    herdr::client::{create_workspace, get_agent, list_workspaces, spawn_agent},
     state::AppState,
     ui::{agent_card_kb, build_agent_card_text, build_menu_text, main_menu_kb, ws_label},
 };
@@ -97,8 +97,8 @@ pub(crate) async fn handle_new_space(
     // outage after the billable mint must not overwrite the card with an
     // empty menu (the space exists — the owner retaps a fresh card).
     let (spaces, agents) = match (
-        list_workspaces(&s.cfg.socket).await,
-        list_agents(&s.cfg.socket).await,
+        s.visible_workspaces().await,
+        s.visible_agents().await,
     ) {
         (Ok(spaces), Ok(agents)) => (spaces, agents),
         _ => {
@@ -125,6 +125,11 @@ pub(crate) async fn handle_spawn(
     kind: &str,
     ws: Option<&str>,
 ) -> bool {
+    if let Some(ws) = ws
+        && !s.workspace_visible(ws).await
+    {
+        return false;
+    }
     let label = ws.unwrap_or("tg");
     s.tg.edit_msg(
         chat,
@@ -135,6 +140,9 @@ pub(crate) async fn handle_spawn(
     .await;
     match spawn_agent(&s.cfg.socket, kind, ws).await {
         Ok(row) => {
+            if !s.pane_visible(&row.pane).await {
+                return true;
+            }
             if let Ok(agent) = get_agent(&s.cfg.socket, &row.pane).await {
                 let spaces = list_workspaces(&s.cfg.socket).await.unwrap_or_default();
                 let space = ws_label(&spaces, &agent.ws);

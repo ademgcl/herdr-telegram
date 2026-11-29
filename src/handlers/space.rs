@@ -33,7 +33,7 @@ pub async fn next_label(s: &AppState) -> Option<String> {
 /// Resolve a workspace id-or-label to its id: buttons pass ids, humans
 /// type labels (`/spawn opencode space-1`). Unknown → None.
 pub async fn resolve_ws(s: &AppState, spec: &str) -> Option<String> {
-    list_workspaces(&s.cfg.socket)
+    s.visible_workspaces()
         .await
         .unwrap_or_default()
         .into_iter()
@@ -42,6 +42,9 @@ pub async fn resolve_ws(s: &AppState, spec: &str) -> Option<String> {
 }
 
 pub async fn open_space(s: &AppState, chat: i64, thread: Option<i64>, label: &str) {
+    if !s.cfg.skip_workspaces.allows_label(label) {
+        return;
+    }
     // create_workspace fail-closed (empty→Err): no dead Ok-empty arm.
     let ws_id = match create_workspace(&s.cfg.socket, label).await {
         Ok(id) => id,

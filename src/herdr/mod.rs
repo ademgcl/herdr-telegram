@@ -6,6 +6,7 @@ pub mod pane_select;
 pub mod panes;
 pub mod rpc;
 pub mod screens;
+pub(crate) mod workspace_filter;
 pub mod workspaces;
 
 pub use client::*;

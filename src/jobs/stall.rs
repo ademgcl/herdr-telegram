@@ -155,6 +155,11 @@ pub(crate) async fn watch_stall(
     } else {
         th
     };
+    if !s.pane_visible(pane).await {
+        release_claim(s, pane, hit.kind, now).await;
+        episode.unfire();
+        return screen;
+    }
     let text = limit_card_text(pane, hit);
     let mid =
         s.tg.send_msg_with_effect(chat, th, &text, None, Some(crate::telegram::EFFECT_FIRE))

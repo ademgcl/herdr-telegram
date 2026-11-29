@@ -42,6 +42,9 @@ pub async fn recover_pending(s: &AppState) {
         .unwrap_or_default()
         .as_secs();
     for (pane, pp) in entries {
+        if !s.pane_visible(&pane).await {
+            continue;
+        }
         if !recoverable(pp.started_unix, now) {
             println!("[recover] dropping stale {pane}");
             // Ownership-guarded like the shell/gone paths below: a fresh

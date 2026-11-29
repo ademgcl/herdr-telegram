@@ -73,6 +73,9 @@ pub async fn handle_update(s: AppState, u: &Value) {
     if !s.cfg.owners.contains(&from) {
         return; // Silently ignore non-owners
     }
+    if !s.topic_visible(chat_id, msg["message_thread_id"].as_i64()).await {
+        return;
+    }
 
     // Service-edit freshness (icon arms below persist customs — a write):
     // a redelivered `forum_topic_edited` would re-stamp an old custom

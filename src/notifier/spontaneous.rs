@@ -56,6 +56,9 @@ pub(crate) async fn post_spontaneous_card(
     armed_at: Option<std::time::Instant>,
     spaces_ok: bool,
 ) -> bool {
+    if !s.pane_visible(pane).await {
+        return false;
+    }
     // NOTE: deliberately NOT touching focus here — background pushes must
     // never hijack where the owner's next plain-text message gets delivered.
     // DM mode has no topics: the reply hint names the DM, not a topic.

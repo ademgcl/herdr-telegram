@@ -129,7 +129,7 @@ pub async fn refresh_live(s: &AppState, pane: &str, job: &Arc<Job>, acc: &[Strin
     if job.is_stopped() || !s.transient_on() {
         return;
     }
-    if !is_owner(s, pane, job).await {
+    if !s.pane_visible(pane).await || !is_owner(s, pane, job).await {
         return;
     }
     let next = render_progress_for(acc, &job.prompt.lock().await);

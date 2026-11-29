@@ -52,8 +52,9 @@ pub(crate) async fn scan_limits(s: &AppState) {
     if rows.is_empty() {
         return;
     }
+    let visible_panes = s.cfg.skip_workspaces.visible_panes(&s.cfg.socket).await;
     for (pane, st) in rows {
-        if st == "shell" {
+        if st == "shell" || visible_panes.as_ref().is_some_and(|visible| !visible.contains(&pane)) {
             continue;
         }
         let screen = read_screen_for_limits(&s.cfg.socket, &pane).await;
@@ -273,6 +274,9 @@ pub(crate) async fn scan_limits(s: &AppState) {
 
 /// One buzzing limit card + ❗ reaction; true only on delivery.
 async fn send_one(s: &AppState, chat: i64, thread: Option<i64>, text: &str, pane: &str) -> bool {
+    if !s.pane_visible(pane).await {
+        return false;
+    }
     let mid =
         s.tg.send_msg_with_effect(chat, thread, text, None, Some(crate::telegram::EFFECT_FIRE))
             .await;

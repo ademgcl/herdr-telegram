@@ -1,5 +1,5 @@
 use super::target::resolve_target;
-use crate::{herdr::client::list_agents, state::AppState, ui::help_text};
+use crate::{state::AppState, ui::help_text};
 use serde_json::Value;
 
 pub async fn handle_dm_message(s: AppState, chat: i64, msg: &Value) {
@@ -57,6 +57,11 @@ pub async fn handle_dm_message(s: AppState, chat: i64, msg: &Value) {
         Some(rid) => s.targets.lock().await.get(&(chat, rid)).cloned(),
         None => None,
     };
+    if let Some(pane) = &reply_pane
+        && !s.pane_visible(pane).await
+    {
+        return;
+    }
 
     // /start, /help and /cancel precede armed waiters on purpose:
     // they are the escape hatches out of a stuck waiter (the waiter
@@ -80,7 +85,7 @@ pub async fn handle_dm_message(s: AppState, chat: i64, msg: &Value) {
     // "/esc" must dismiss, never become typed input. Rows are fetched
     // here so target resolution works before the main fetch below.
     if cmd == "/card" || cmd == "/esc" {
-        let rows = match list_agents(&s.cfg.socket).await {
+        let rows = match s.visible_agents().await {
             Ok(r) => r,
             Err(e) => {
                 // Fail-closed single source: herdr error text stays in the
@@ -114,7 +119,7 @@ pub async fn handle_dm_message(s: AppState, chat: i64, msg: &Value) {
         return;
     }
 
-    let rows = match list_agents(&s.cfg.socket).await {
+    let rows = match s.visible_agents().await {
         Ok(r) => r,
         Err(e) => {
             eprintln!(

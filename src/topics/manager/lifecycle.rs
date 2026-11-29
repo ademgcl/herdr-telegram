@@ -25,6 +25,9 @@ impl TopicManager {
     /// Returns the pane when the mapping was pruned (caller retires its
     /// dialog generation); None otherwise (ok, noop, or failed-kept).
     pub async fn reopen_topic(&self, pane: &str) -> Option<String> {
+        if !self.skip_workspaces.allows_pane(&self.socket, pane).await {
+            return None;
+        }
         let (Some(forum), Some(thread)) = (self.forum_id, self.storage.get_thread(pane)) else {
             return None;
         };
@@ -195,6 +198,9 @@ impl TopicManager {
         branch: Option<&str>,
     ) -> Option<i64> {
         let forum = self.forum_id?;
+        if !self.skip_workspaces.allows_pane(&self.socket, pane).await {
+            return None;
+        }
         let old_thread = self.storage.get_thread(pane);
         let tag = self.storage.assign_tag(pane, kind);
         // 1:1 Format-B always: user text survives reset re-wrapped

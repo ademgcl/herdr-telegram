@@ -69,6 +69,9 @@ async fn send_remembered(
     pane: &str,
     msg: &str,
 ) -> Option<i64> {
+    if !s.pane_visible(pane).await {
+        return None;
+    }
     // Phone-shaped BEFORE the send: the card is read on a small screen,
     // so paragraphs are broken, tables bulleted and blank pile-ups
     // collapsed. Gated on the user's pref, and a no-op for a short reply

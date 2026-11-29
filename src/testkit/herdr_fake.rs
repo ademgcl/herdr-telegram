@@ -24,6 +24,7 @@ pub struct FakeHerdr {
     pub screen: Mutex<Vec<String>>,
     /// `pane.list` result.
     pub panes: Mutex<Vec<String>>,
+    pub workspaces: Mutex<Value>,
     /// Fail the next `agent.prompt` with this description.
     pub submit_fault: Mutex<Option<String>>,
     /// Every method the bot called, in order (diagnostics: "which read
@@ -94,6 +95,9 @@ pub async fn start(dir: &std::path::Path) -> (Arc<FakeHerdr>, String) {
     let fake = Arc::new(FakeHerdr {
         status: Mutex::new("idle".to_string()),
         panes: Mutex::new(vec!["w1:p1".to_string()]),
+        workspaces: Mutex::new(json!({"workspaces": [
+            {"workspace_id": "w1", "number": 1, "label": "main"}
+        ]})),
         ..Default::default()
     });
     let listener = UnixListener::bind(&path).expect("fake herdr bind");
@@ -182,15 +186,14 @@ fn dispatch(fake: &FakeHerdr, method: &str, params: &Value) -> (Value, Option<St
             let panes = fake.panes.lock().unwrap().clone();
             json!({"panes": panes
                 .iter()
-                .map(|p| json!({"pane_id": p, "tab_id": "w1:t1", "ws": "w1",
+                .map(|p| json!({"pane_id": p, "tab_id": "w1:t1", "workspace_id": "w1",
                                  "label": "", "focused": true}))
                 .collect::<Vec<_>>()})
         }
         // Envelope matters: a bare array fails parse_workspaces, and the
         // notifier then reads the space as unknown and stays silent.
-        "workspace.list" => json!({"workspaces": [
-            {"workspace_id": "w1", "number": 1, "label": "main"}
-        ]}),
+        "workspace.list" => fake.workspaces.lock().unwrap().clone(),
+        "tab.list" => json!({"tabs": [{"tab_id": "w1:t1", "label": "e2e tab"}]}),
         "events.subscribe" => json!({"ok": true}),
         // Unknown methods answer empty rather than erroring: the bot
         // treats unknown reads as outage, which would mask the case

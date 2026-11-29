@@ -47,6 +47,16 @@ pub(crate) fn isolated_state_for(
     forum: Option<i64>,
     owners: Vec<i64>,
 ) -> (super::AppState, TestStateDir) {
+    isolated_state_with_config(socket, forum, owners, |_| {})
+}
+
+#[cfg(test)]
+pub(crate) fn isolated_state_with_config(
+    socket: &str,
+    forum: Option<i64>,
+    owners: Vec<i64>,
+    configure: impl FnOnce(&mut crate::config::Cfg),
+) -> (super::AppState, TestStateDir) {
     let n = TEST_DIR_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -61,12 +71,14 @@ pub(crate) fn isolated_state_for(
     // the sole-agent fallback (see handlers::target dm_pane). The
     // thread-local dir doubles as HOME — same value the env var carried.
     super::persist_paths::set_test_dir(path.clone());
-    let cfg = crate::config::Cfg {
+    let mut cfg = crate::config::Cfg {
         token: "test-token".to_string(),
         socket: socket.to_string(),
         owners,
         forum,
+        skip_workspaces: Default::default(),
     };
+    configure(&mut cfg);
     let s = State::new(cfg).expect("test state");
     (s, TestStateDir { path })
 }

@@ -58,6 +58,9 @@ impl TopicManager {
     /// generation — a same-content blocked dialog must repost, not stay
     /// silent on a stale sig).
     pub async fn sync_title(&self, pane: &str, desired: &str) -> Option<String> {
+        if !self.skip_workspaces.allows_pane(&self.socket, pane).await {
+            return None;
+        }
         if self.storage.get_title(pane).as_deref() == Some(desired) {
             return None;
         }
@@ -156,6 +159,9 @@ impl TopicManager {
             };
             (pane, thread)
         };
+        if !self.skip_workspaces.allows_pane(&self.socket, &pane).await {
+            return None;
+        }
         let Some(title) = self.storage.get_title(&pane) else {
             // Title-less (legacy flat migration): heal via reopen (no
             // title needed) — missing prunes, live stays. A dropped

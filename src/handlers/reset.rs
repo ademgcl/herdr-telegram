@@ -174,6 +174,9 @@ pub async fn run_paced_reset(s: &AppState, chat: i64, thread_id: Option<i64>) {
     // Step 1: Migrate agent topics (F6 copy recent msgs + F2 identity card)
     for r in &agents {
         live_panes.insert(r.pane.clone());
+        if !s.cfg.skip_workspaces.allows_workspace(&spaces, &r.ws) {
+            continue;
+        }
         let space = ws_label(&spaces, &r.ws);
         let raw_title = facts
             .get(&r.pane)
@@ -217,6 +220,9 @@ pub async fn run_paced_reset(s: &AppState, chat: i64, thread_id: Option<i64>) {
         if !live_panes.contains(&pane) {
             live_panes.insert(pane.clone());
             let ws = facts.get(&pane).map(|f| f.ws.as_str()).unwrap_or("");
+            if !s.cfg.skip_workspaces.allows_workspace(&spaces, ws) {
+                continue;
+            }
             let space = ws_label(&spaces, ws);
             let raw_title = facts
                 .get(&pane)

@@ -14,7 +14,9 @@ use std::time::Duration;
 /// message).
 pub async fn sync_identity_pin(s: &AppState, pane: &str, forum: i64, card: &str) {
     // Content-addressed: the pin already shows this exact card.
-    if s.pinned_card.lock().await.get(pane).map(String::as_str) == Some(card) {
+    if s.pinned_card.lock().await.get(pane).map(String::as_str) == Some(card)
+        || !s.pane_visible(pane).await
+    {
         return;
     }
     // Snapshot (thread, mid) together: a reset migrating the mapping

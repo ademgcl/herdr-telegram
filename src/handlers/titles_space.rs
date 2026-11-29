@@ -44,6 +44,9 @@ pub async fn try_adopt_space_rename(
     let Some((new_space, rest)) = names::space_rename_parts(name, space) else {
         return false;
     };
+    if !s.cfg.skip_workspaces.allows_label(&new_space) {
+        return true;
+    }
     if space_label_taken(spaces, ws_id, &new_space) {
         s.tg.send_msg(
             chat,

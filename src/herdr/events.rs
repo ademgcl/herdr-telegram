@@ -1,5 +1,4 @@
 use crate::{
-    herdr::agents::list_agents,
     notifier::{observe_status, reconcile},
     state::AppState,
     types::Res,
@@ -42,7 +41,7 @@ pub async fn event_task(s: AppState) {
 
 async fn run_stream(s: &AppState) -> Res<&'static str> {
     let started = tokio::time::Instant::now();
-    let agents = list_agents(&s.cfg.socket)
+    let agents = s.visible_agents()
         .await
         .map_err(|e| e.to_string())?;
     let mut subs: Vec<Value> = agents

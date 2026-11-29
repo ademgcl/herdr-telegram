@@ -4,7 +4,7 @@
 //! the panel/ack lands where it was asked — Telegram menus are
 //! chat-global, a redirect there only reads as broken.
 use crate::{
-    herdr::client::{list_agents, list_workspaces, spawn_agent},
+    herdr::client::{list_workspaces, spawn_agent},
     state::AppState,
     ui::{build_menu_text, main_menu_kb, open_topic_kb, ws_label},
 };
@@ -15,8 +15,8 @@ use crate::{
 /// read as "no agents" and invite spawns into the void).
 pub(crate) async fn show_panel(s: &AppState, chat: i64, thread: Option<i64>) {
     let (spaces, agents) = match (
-        list_workspaces(&s.cfg.socket).await,
-        list_agents(&s.cfg.socket).await,
+        s.visible_workspaces().await,
+        s.visible_agents().await,
     ) {
         (Ok(sp), Ok(ag)) => (sp, ag),
         _ => {
@@ -89,6 +89,9 @@ pub(crate) async fn spawn_with_arg(s: &AppState, chat: i64, thread: Option<i64>,
     };
     match spawn_agent(&s.cfg.socket, kind, ws).await {
         Ok(row) => {
+            if !s.pane_visible(&row.pane).await {
+                return;
+            }
             let spaces = list_workspaces(&s.cfg.socket).await.unwrap_or_default();
             let space = ws_label(&spaces, &row.ws);
             // Fresh pane: no dialog generation can exist, but a raced

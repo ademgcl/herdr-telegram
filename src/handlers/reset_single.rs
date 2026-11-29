@@ -128,6 +128,9 @@ pub async fn run_single_topic_reset(
         let msg = format!("⚠️ no such pane `{pane}` — see /agents");
         return refuse_reset(s, chat, thread_id, &msg).await;
     }
+    if !s.cfg.skip_workspaces.allows_workspace(&spaces, &facts[&pane].ws) {
+        return refuse_reset(s, chat, thread_id, crate::ui::UNKNOWN_TARGET).await;
+    }
 
     let had_job = s.cancel_jobs_for(&pane).await;
 

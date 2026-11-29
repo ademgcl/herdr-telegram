@@ -151,6 +151,9 @@ async fn send_with(
     pane: &str,
     screen: &[String],
 ) -> bool {
+    if !s.pane_visible(pane).await {
+        return false;
+    }
     // Same source as taps (live_card Rule 5): options off the raw
     // winner lines — cleaned text drops ❯-rows and would fall back
     // to Confirm while the tap path shows real options.

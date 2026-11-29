@@ -32,6 +32,8 @@ mod e2e_reuse;
 #[cfg(test)]
 #[path = "e2e_state_tests.rs"]
 mod e2e_state;
+#[path = "e2e_visibility_tests.rs"]
+mod e2e_visibility;
 
 pub const OWNER: i64 = 7;
 
@@ -55,6 +57,10 @@ impl Harness {
     /// it there) and is write-once per binary, so parallel cases cannot
     /// steal it and no env mutation is needed.
     pub async fn start() -> Harness {
+        Self::start_with_config(|_| {}).await
+    }
+
+    pub async fn start_with_config(configure: impl FnOnce(&mut crate::config::Cfg)) -> Harness {
         let (tg, url) = tg_fake::start();
         let n = case_seq();
         let chat = 5_000 + n;
@@ -64,8 +70,12 @@ impl Harness {
         std::fs::create_dir_all(&dir).expect("herdr fake dir");
         let (herdr, sock) = herdr_fake::start(&dir).await;
         crate::telegram::client::set_fake_base(url);
-        let (s, dir_guard) =
-            crate::state::cancel::isolated_state_for(&sock, Some(chat), vec![OWNER]);
+        let (s, dir_guard) = crate::state::test_state::isolated_state_with_config(
+            &sock,
+            Some(chat),
+            vec![OWNER],
+            configure,
+        );
         Harness {
             s,
             tg,

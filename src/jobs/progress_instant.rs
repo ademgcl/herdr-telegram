@@ -35,7 +35,7 @@ pub async fn ensure_instant(s: &AppState, pane: &str, job: &Arc<Job>) {
     // message cannot be muted — Telegram's `editMessageText` has no
     // `disable_notification` — so posting one buzzes the phone however
     // quietly the first send was.
-    if !s.transient_on() {
+    if !s.transient_on() || !s.pane_visible(pane).await {
         return;
     }
     let dest = *job.dest.lock().await;

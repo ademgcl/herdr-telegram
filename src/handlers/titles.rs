@@ -50,7 +50,8 @@ pub async fn sync_titles_with(
     if crate::handlers::reset::is_resetting() {
         return;
     }
-    if s.cfg.forum.is_none() || s.topics.all_mappings().is_empty() {
+    let mappings = s.topics.all_mappings();
+    if s.cfg.forum.is_none() || mappings.is_empty() {
         return;
     }
     // Hollow-list guard: an Ok-but-empty tabs/spaces map while panes
@@ -69,14 +70,16 @@ pub async fn sync_titles_with(
         .collect();
     // Split-tab guard: siblings sharing one tab_id disambiguate with tag.
     let census = tab_census(facts);
-    for pane in s.topics.all_mappings().keys() {
+    for (pane, &thread) in &mappings {
         let Some(f) = facts.get(pane) else { continue };
         if tab_read_partial(&f.tab_id, tabs) {
             continue;
         }
         // Degraded `list_workspaces`: an unmapped id would render as the
         // raw id (`[w8] …`) — skip the pane, never corrupt the title.
-        if !spaces.iter().any(|w| w.id == f.ws) {
+        if !spaces.iter().any(|w| w.id == f.ws)
+            || !s.cfg.skip_workspaces.allows_workspace(spaces, &f.ws)
+        {
             continue;
         }
         // Shells are invisible to `agent.list`: a missing row is shell
@@ -97,8 +100,8 @@ pub async fn sync_titles_with(
         // RPC only on an actual flip; failures retry next tick.
         if let Some(want) =
             names::icon_needs_update(s.topics.storage.get_icon(pane).as_deref(), kind)
-            && let (Some(forum), Some(thread)) =
-                (s.cfg.forum, s.topics.all_mappings().get(pane).copied())
+            && let Some(forum) = s.cfg.forum
+            && s.topics.storage.get_thread(pane) == Some(thread)
             && s.tg.set_topic_icon(forum, thread, want).await.is_ok()
         {
             s.topics.storage.set_icon(pane, want);

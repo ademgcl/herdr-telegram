@@ -80,6 +80,9 @@ pub(crate) async fn handle_run_arm(
             return;
         }
     };
+    if !s.cfg.skip_workspaces.allows_workspace(&spaces, ws) {
+        return;
+    }
     if !spaces.iter().any(|w| w.id == *ws) {
         s.tg.edit_msg(chat, msg_id, &format!("space {ws} is gone"), None)
             .await;

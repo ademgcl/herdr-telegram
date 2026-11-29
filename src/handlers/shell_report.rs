@@ -41,6 +41,20 @@ pub(crate) struct ShellSettle {
     pub epoch: u64,
 }
 
+async fn send_result(
+    s: &AppState,
+    pane: &str,
+    chat: i64,
+    thread: Option<i64>,
+    body: &str,
+    kb: Option<Value>,
+) -> Option<i64> {
+    if !s.pane_visible(pane).await {
+        return None;
+    }
+    s.tg.send_msg(chat, thread, body, kb).await
+}
+
 /// Settle one shell command and report it with exactly one card: fast
 /// runs post their tail at once; long runs poll silently (typing is the
 /// liveness signal) until they finish, then post the single tail — never
@@ -95,7 +109,7 @@ pub(crate) async fn settle_report_shell(s: &AppState, st: ShellSettle) {
     // are noise — the single completion card is the whole report.
     if settled {
         let fresh = shell_result_text(cmd, &fresh_since(&out, before));
-        let mid = s.tg.send_msg(chat, thread, &fresh, kb.clone()).await;
+        let mid = send_result(s, pane, chat, thread, &fresh, kb).await;
         s.remember(chat, mid, pane).await;
         if mid.is_none() {
             // Delivery-tracked: the intent survives for boot-recover
@@ -137,7 +151,7 @@ pub(crate) async fn settle_report_shell(s: &AppState, st: ShellSettle) {
         } else {
             shell_result_text(cmd, &fresh.join("\n"))
         };
-        let mid2 = s.tg.send_msg(chat, thread, &body, kb.clone()).await;
+        let mid2 = send_result(s, pane, chat, thread, &body, kb).await;
         s.remember(chat, mid2, pane).await;
         if mid2.is_some() {
             s.clear_shell_if_matches(pane, chat, thread, cmd, epoch)
@@ -175,7 +189,7 @@ pub(crate) async fn settle_report_shell(s: &AppState, st: ShellSettle) {
             shell_result_text(cmd, &fresh.join("\n"))
         )
     };
-    let mid3 = s.tg.send_msg(chat, thread, &body, kb).await;
+    let mid3 = send_result(s, pane, chat, thread, &body, kb).await;
     s.remember(chat, mid3, pane).await;
     if mid3.is_some() {
         s.clear_shell_if_matches(pane, chat, thread, cmd, epoch)

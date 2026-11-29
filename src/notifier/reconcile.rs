@@ -7,7 +7,7 @@ use crate::{
     handlers::shell_common::{ShellReuse, classify_shell_reuse},
     herdr::client::{get_agent, list_agents},
     notifier::hygiene::{panes_once, reap_orphans},
-    notifier::status::observe_status,
+    notifier::status::observe_visible_status,
     state::AppState,
 };
 use std::collections::HashSet;
@@ -63,13 +63,16 @@ pub async fn reconcile(s: &AppState, silent: bool, src: &str) {
         return;
     };
 
+    let visible_panes = s.cfg.skip_workspaces.visible_panes(&s.cfg.socket).await;
     let mut live_panes = HashSet::new();
 
     for r in &rows {
         live_panes.insert(r.pane.clone());
         // Silent or not, this ensures the topic + pin exist; non-silent
         // also posts cards for genuine transitions.
-        observe_status(s, &r.pane, &r.status, silent, src).await;
+        if visible_panes.as_ref().is_none_or(|panes| panes.contains(&r.pane)) {
+            observe_visible_status(s, &r.pane, &r.status, silent, src).await;
+        }
     }
 
     // Rate-limit stalls never transition (herdr reports `working` while
@@ -171,6 +174,9 @@ pub async fn reconcile(s: &AppState, silent: bool, src: &str) {
                     };
                     for pane in missing {
                         if panes.contains(&pane) {
+                            if visible_panes.as_ref().is_some_and(|visible| !visible.contains(&pane)) {
+                                continue;
+                            }
                             // Already-shell panes run shell commands, not
                             // agents: their pending intent is live work.
                             // Only a fresh agent→shell flip owns the

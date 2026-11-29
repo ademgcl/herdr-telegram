@@ -30,7 +30,9 @@ impl State {
             // delete healing): a topic indicator typed into General
             // shows nowhere useful and misleads.
             loop {
-                if let Some(th) = s.topics.all_mappings().get(&pane_str).copied() {
+                if let Some(th) = s.topics.all_mappings().get(&pane_str).copied()
+                    && s.pane_visible(&pane_str).await
+                {
                     let tg = s.tg.clone();
                     tokio::spawn(async move {
                         tg.typing(chat_id, Some(th)).await;

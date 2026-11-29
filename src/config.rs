@@ -1,7 +1,7 @@
 //! Boot config from env with `.env` fallback (no `set_var`: UB on tokio
 //! multi-thread). Env wins, file fills gaps. Pure parser + tests; file
 //! reads are boot-only (tiny, race-free — one snapshot per process).
-use crate::types::Res;
+use crate::{herdr::workspace_filter::WorkspaceFilter, types::Res};
 use std::{collections::HashMap, env};
 
 #[derive(Clone)]
@@ -10,6 +10,7 @@ pub struct Cfg {
     pub socket: String,
     pub owners: Vec<i64>,
     pub forum: Option<i64>,
+    pub skip_workspaces: WorkspaceFilter,
 }
 
 fn parse_dotenv_text(txt: &str) -> HashMap<String, String> {
@@ -236,6 +237,9 @@ pub fn cfg_from_env() -> Res<Cfg> {
         socket,
         owners,
         forum,
+        skip_workspaces: WorkspaceFilter::parse(
+            &env_or_file_with(&file, "HERDR_TELEGRAM_SKIP_WORKSPACES").unwrap_or_default(),
+        ),
     })
 }
 

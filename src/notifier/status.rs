@@ -19,6 +19,18 @@ mod flap;
 use flap::{collapse_flap, should_anchor_baseline};
 
 pub async fn observe_status(s: &AppState, pane: &str, new_status: &str, silent: bool, src: &str) {
+    if s.pane_visible(pane).await {
+        observe_visible_status(s, pane, new_status, silent, src).await;
+    }
+}
+
+pub(super) async fn observe_visible_status(
+    s: &AppState,
+    pane: &str,
+    new_status: &str,
+    silent: bool,
+    src: &str,
+) {
     // Observation instant for debounce-style suppression: a final stamped
     // after this (during the RPCs below) makes our pre-RPC delta stale →
     // suppress instead of double-posting it.
@@ -81,6 +93,9 @@ pub async fn observe_status(s: &AppState, pane: &str, new_status: &str, silent: 
         None => ("?".into(), "?".into(), String::new()),
     };
     let spaces = list_workspaces(&s.cfg.socket).await.unwrap_or_default();
+    if !s.cfg.skip_workspaces.allows_workspace(&spaces, &ws_id) {
+        return;
+    }
     let raw_space = ws_label(&spaces, &ws_id);
     // Degraded `list_workspaces` guard (titles watchdog parity): an
     // unmapped id would render as the raw id (`[w8] …`) — skip the

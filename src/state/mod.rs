@@ -28,9 +28,10 @@ mod retire;
 mod shape_pref_tests;
 mod targets;
 #[cfg(test)]
-mod test_state;
+pub(crate) mod test_state;
 mod transient;
 mod typing;
+mod visibility;
 mod wake;
 
 pub use self::guard::OpGuard;
@@ -232,7 +233,7 @@ impl State {
 
     pub fn new(cfg: Cfg) -> Res<AppState> {
         let tg = TelegramClient::new(cfg.token.clone())?;
-        let topics = TopicManager::new(cfg.forum, tg.clone(), Some(cfg.socket.clone()));
+        let topics = TopicManager::new(cfg.forum, tg.clone(), cfg.socket.clone(), cfg.skip_workspaces.clone());
         // Survive restarts: routing target must not vanish on redeploy
         let file = persist_paths::focus_file();
         let home = crate::types::home_dir();

@@ -3,7 +3,6 @@ use super::callback_waiters::{
     handle_agent_output, handle_keys_arm, handle_pane_output, handle_run_arm,
 };
 use crate::{
-    herdr::client::{list_agents, list_workspaces},
     state::{
         AppState, OpGuard,
         guard::{SPAWNDEDUP_SECS, SPAWNOP_STALE_SECS},
@@ -43,6 +42,9 @@ pub async fn handle_callback(s: AppState, cbq: &Value) {
     let thread = cbq["message"]["message_thread_id"]
         .as_i64()
         .filter(|t| *t != 1);
+    if !s.topic_visible(chat, thread).await {
+        return;
+    }
     // Stale cards must not re-execute (days-old spawn-confirm/kill taps):
     // one gate (STALE_SECS) covers both relic and merely outdated taps.
     // Dialog (B) taps are exempt — they re-validate against the live
@@ -67,6 +69,16 @@ pub async fn handle_callback(s: AppState, cbq: &Value) {
         }
     }
     let (head, rest) = split_head(data);
+    let pane = match (head, rest) {
+        ("K" | "p" | "a" | "o", pane) => pane,
+        ("B" | "M" | "X", Some(action)) => split_action(action).map(|(_, pane)| pane),
+        _ => None,
+    };
+    if let Some(pane) = pane
+        && !s.pane_visible(pane).await
+    {
+        return;
+    }
     match (head, rest) {
         ("n", None) => {
             s.tg.edit_msg(chat, msg_id, "spawn which agent?", Some(spawn_kb(None)))
@@ -74,6 +86,9 @@ pub async fn handle_callback(s: AppState, cbq: &Value) {
             s.forget_target(chat, msg_id).await;
         }
         ("n", Some(ws)) => {
+            if !s.workspace_visible(ws).await {
+                return;
+            }
             s.tg.edit_msg(
                 chat,
                 msg_id,
@@ -159,8 +174,8 @@ pub async fn handle_callback(s: AppState, cbq: &Value) {
         }
         ("m", None) => {
             let (spaces, agents) = match (
-                list_workspaces(&s.cfg.socket).await,
-                list_agents(&s.cfg.socket).await,
+                s.visible_workspaces().await,
+                s.visible_agents().await,
             ) {
                 (Ok(spaces), Ok(agents)) => (spaces, agents),
                 _ => {
@@ -182,8 +197,8 @@ pub async fn handle_callback(s: AppState, cbq: &Value) {
         }
         ("w", Some(ws)) => {
             let (spaces, agents) = match (
-                list_workspaces(&s.cfg.socket).await,
-                list_agents(&s.cfg.socket).await,
+                s.visible_workspaces().await,
+                s.visible_agents().await,
             ) {
                 (Ok(spaces), Ok(agents)) => (spaces, agents),
                 _ => {
@@ -193,6 +208,9 @@ pub async fn handle_callback(s: AppState, cbq: &Value) {
                     return;
                 }
             };
+            if !s.cfg.skip_workspaces.allows_workspace(&spaces, ws) {
+                return;
+            }
             let my_agents: Vec<_> = agents.into_iter().filter(|a| a.ws == *ws).collect();
             s.tg.edit_msg(
                 chat,

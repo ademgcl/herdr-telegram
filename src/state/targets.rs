@@ -87,7 +87,8 @@ impl State {
     }
 
     pub async fn get_focus(&self) -> Option<String> {
-        self.focus.lock().await.clone()
+        let pane = self.focus.lock().await.clone()?;
+        self.pane_visible(&pane).await.then_some(pane)
     }
 }
 

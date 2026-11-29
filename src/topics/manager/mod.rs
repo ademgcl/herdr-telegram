@@ -3,6 +3,7 @@
 //! card); notifier owns alert CARDS (when/what to buzz), ui owns card
 //! TEXT. Mapping state lives in storage; herdr names flow in, never out.
 use crate::{
+    herdr::workspace_filter::WorkspaceFilter,
     telegram::TelegramClient,
     topics::{names, storage::TopicStorage},
 };
@@ -13,7 +14,8 @@ use std::{
 
 pub struct TopicManager {
     pub(crate) forum_id: Option<i64>,
-    pub(crate) socket: Option<String>,
+    socket: String,
+    skip_workspaces: WorkspaceFilter,
     pub(crate) storage: TopicStorage,
     pub(crate) tg: TelegramClient,
     pub(crate) last_kind: Mutex<HashMap<String, String>>,
@@ -44,10 +46,11 @@ mod titles;
 pub use lifecycle::ResetNames;
 
 impl TopicManager {
-    pub fn new(forum_id: Option<i64>, tg: TelegramClient, socket: Option<String>) -> Self {
+    pub fn new(forum_id: Option<i64>, tg: TelegramClient, socket: String, skip_workspaces: WorkspaceFilter) -> Self {
         Self {
             forum_id,
             socket,
+            skip_workspaces,
             storage: TopicStorage::new(),
             tg,
             last_kind: Mutex::new(HashMap::new()),
@@ -177,11 +180,7 @@ impl TopicManager {
         // a persisted tag gap.
         let tag = self.storage.assign_tag(pane, kind);
 
-        let agent = if let Some(sock) = &self.socket {
-            crate::herdr::client::get_agent(sock, pane).await.ok()
-        } else {
-            None
-        };
+        let agent = crate::herdr::client::get_agent(&self.socket, pane).await.ok();
         let raw_title = agent
             .as_ref()
             .map(|a| a.title.as_str())
@@ -258,6 +257,9 @@ impl TopicManager {
     }
 
     async fn sync_inner(&self, pane: &str, kind: &str, space: &str) -> (Option<i64>, bool) {
+        if !self.skip_workspaces.allows_pane(&self.socket, pane).await {
+            return (None, false);
+        }
         let (thread_opt, pruned) = self.ensure_inner(pane, kind, space).await;
         let Some(thread) = thread_opt else {
             return (None, pruned);
