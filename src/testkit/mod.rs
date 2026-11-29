@@ -22,6 +22,8 @@ mod e2e_blocked;
 #[cfg(test)]
 #[path = "e2e_delivery_tests.rs"]
 mod e2e_delivery;
+#[path = "e2e_fleet_tests.rs"]
+mod e2e_fleet;
 #[cfg(test)]
 #[path = "e2e_handler_tests.rs"]
 mod e2e_handler;

@@ -27,7 +27,7 @@ pub(crate) fn answer_spinner(s: &AppState, cbq: &Value) {
         let tg = s.tg.clone();
         let id = id.to_string();
         tokio::spawn(async move {
-            tg.answer_callback(&id).await;
+            tg.answer_callback(&id, None).await;
         });
     }
 }

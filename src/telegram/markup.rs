@@ -114,7 +114,11 @@ impl TelegramClient {
     /// Best-effort button strip: one attempt, never fails the caller.
     /// Pending claims and fail-closed converges share it.
     pub async fn strip_buttons(&self, chat_id: i64, message_id: i64) {
-        let params = build_markup_params(chat_id, message_id, Some(Value::Array(Vec::new())));
+        self.set_inline_keyboard(chat_id, message_id, json!([])).await;
+    }
+
+    pub(crate) async fn set_inline_keyboard(&self, chat_id: i64, message_id: i64, keyboard: Value) {
+        let params = build_markup_params(chat_id, message_id, Some(keyboard));
         let _ = self
             .call("editMessageReplyMarkup", params, Duration::from_secs(10))
             .await;

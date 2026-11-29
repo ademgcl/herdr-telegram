@@ -13,13 +13,23 @@ use serde_json::Value;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub async fn handle_callback(s: AppState, cbq: &Value) {
+    let data = cbq["data"].as_str().unwrap_or("");
+    let fleet_option = data.starts_with(super::fleet_report::CALLBACK_PREFIX);
     let Some(from) = cbq["from"]["id"].as_i64() else {
         return;
     };
     if !s.cfg.owners.contains(&from) {
-        // Intrusion attempts log the event, never the sender id.
-        // Checked before the spinner ack: rejected taps cost no API call.
+        // Log the event without the sender id. Fleet buttons give an
+        // explicit rejection before any report lookup.
         println!("[callback] ignoring non-owner tap");
+        if fleet_option && let Some(id) = cbq["id"].as_str() {
+            s.tg.answer_callback(id, Some("Only a bot owner can answer.")).await;
+        }
+        return;
+    }
+    // Fleet questions stay answerable after the usual Herdr card expiry.
+    if fleet_option {
+        super::fleet_report::handle_option(&s, cbq, data).await;
         return;
     }
     // Answer the spinner AFTER auth (split to `callback_stale`:
@@ -27,7 +37,6 @@ pub async fn handle_callback(s: AppState, cbq: &Value) {
     super::callback_stale::answer_spinner(&s, cbq);
     let chat = cbq["message"]["chat"]["id"].as_i64();
     let msg_id = cbq["message"]["message_id"].as_i64();
-    let data = cbq["data"].as_str().unwrap_or("");
 
     let (Some(chat), Some(msg_id)) = (chat, msg_id) else {
         return;

@@ -6,6 +6,7 @@ mod ctl;
 mod ctl_auth;
 mod ctl_cmd;
 mod ctl_inspect;
+mod fleet;
 mod fsutil;
 mod handlers;
 mod herdr;

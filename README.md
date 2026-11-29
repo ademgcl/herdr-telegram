@@ -27,6 +27,8 @@ cp .env.example .env  # fill in below
 | `TELEGRAM_FORUM_CHAT_ID` | supergroup id, full negative form (omit for DM-only; alias `TELEGRAM_GROUP_CHAT_ID`) |
 | `HERDR_SOCKET` | optional, default `~/.config/herdr/herdr.sock` |
 | `HERDR_TELEGRAM_SKIP_WORKSPACES` | optional, comma-separated exact Herdr workspace labels. The bot skips their topics, cards, and alerts. |
+| `FLEET_ROOT` | optional, Fleet repository root. Enables owner answers to report questions mirrored by Fleet. |
+| `FLEET_BIN` | optional, default `fleet`. Use an absolute executable path if launchd cannot find it on `PATH`. |
 | `HERDR_STATE_DIR` | optional, state dir (default: launch directory — all runs must share one) |
 | `HERDR_TG_PORT` | optional, guard port (default `47319`) |
 

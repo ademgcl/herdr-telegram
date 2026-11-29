@@ -1,8 +1,8 @@
 //! Boot config from env with `.env` fallback (no `set_var`: UB on tokio
 //! multi-thread). Env wins, file fills gaps. Pure parser + tests; file
 //! reads are boot-only (tiny, race-free — one snapshot per process).
-use crate::{herdr::workspace_filter::WorkspaceFilter, types::Res};
-use std::{collections::HashMap, env};
+use crate::{fleet::Fleet, herdr::workspace_filter::WorkspaceFilter, types::Res};
+use std::{collections::HashMap, env, path::PathBuf};
 
 #[derive(Clone)]
 pub struct Cfg {
@@ -11,6 +11,7 @@ pub struct Cfg {
     pub owners: Vec<i64>,
     pub forum: Option<i64>,
     pub skip_workspaces: WorkspaceFilter,
+    pub fleet: Option<Fleet>,
 }
 
 fn parse_dotenv_text(txt: &str) -> HashMap<String, String> {
@@ -132,6 +133,33 @@ fn env_or_file_with(file: &HashMap<String, String>, key: &str) -> Option<String>
     file.get(key).cloned()
 }
 
+fn fleet_path(value: &str) -> Res<PathBuf> {
+    if let Some(rest) = value.strip_prefix("~/") {
+        let home = crate::types::home_dir();
+        if home.is_empty() {
+            return Err(crate::types::HOME_NOT_SET.into());
+        }
+        Ok(PathBuf::from(home).join(rest))
+    } else {
+        Ok(PathBuf::from(value))
+    }
+}
+
+fn fleet_config(file: &HashMap<String, String>) -> Res<Option<Fleet>> {
+    let root = env_or_file_with(file, "FLEET_ROOT").unwrap_or_default();
+    if root.trim().is_empty() {
+        return Ok(None);
+    }
+    let root = std::path::absolute(fleet_path(root.trim())?)?;
+    let bin = env_or_file_with(file, "FLEET_BIN").unwrap_or_default();
+    let bin = match bin.trim() {
+        "" => PathBuf::from("fleet"),
+        path if path.contains('/') => std::path::absolute(fleet_path(path)?)?,
+        name => PathBuf::from(name),
+    };
+    Ok(Some(Fleet::new(root, bin)))
+}
+
 pub fn cfg_from_env() -> Res<Cfg> {
     let file = dotenv_map();
     // Single source: `env_or_file_with` (env wins, file fills gaps).
@@ -240,6 +268,7 @@ pub fn cfg_from_env() -> Res<Cfg> {
         skip_workspaces: WorkspaceFilter::parse(
             &env_or_file_with(&file, "HERDR_TELEGRAM_SKIP_WORKSPACES").unwrap_or_default(),
         ),
+        fleet: fleet_config(&file)?,
     })
 }
 

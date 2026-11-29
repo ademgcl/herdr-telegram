@@ -253,13 +253,13 @@ impl TelegramClient {
             .await;
     }
 
-    pub async fn answer_callback(&self, cbq_id: &str) {
+    pub async fn answer_callback(&self, cbq_id: &str, text: Option<&str>) {
+        let mut body = json!({"callback_query_id": cbq_id});
+        if let Some(text) = text {
+            body["text"] = json!(text);
+        }
         let _ = self
-            .call(
-                "answerCallbackQuery",
-                json!({"callback_query_id": cbq_id}),
-                Duration::from_secs(10),
-            )
+            .call("answerCallbackQuery", body, Duration::from_secs(10))
             .await;
     }
 

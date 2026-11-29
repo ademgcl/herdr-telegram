@@ -77,6 +77,7 @@ pub(crate) fn isolated_state_with_config(
         owners,
         forum,
         skip_workspaces: Default::default(),
+        fleet: None,
     };
     configure(&mut cfg);
     let s = State::new(cfg).expect("test state");
