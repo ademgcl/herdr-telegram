@@ -26,9 +26,6 @@ pub struct TelegramClient {
 
 impl TelegramClient {
     pub fn new(token: String) -> Res<Self> {
-        let http = reqwest::Client::builder()
-            .connect_timeout(Duration::from_secs(10))
-            .build()?;
         // Test builds only: the e2e harness points the client at a local
         // fake API (State owns the client behind an Arc, so the harness
         // cannot swap the field). Release builds never read it — the
@@ -40,7 +37,28 @@ impl TelegramClient {
             .unwrap_or_else(|| "https://api.telegram.org".to_string());
         #[cfg(not(test))]
         let base = "https://api.telegram.org".to_string();
+        let telegram_origin = reqwest::Url::parse(&base)?.origin();
+        let http = reqwest::Client::builder()
+            .connect_timeout(Duration::from_secs(10))
+            .redirect(reqwest::redirect::Policy::custom(move |attempt| {
+                // Keep Telegram redirects. Dashboard writes must get a
+                // response from the configured endpoint itself.
+                if attempt
+                    .previous()
+                    .first()
+                    .is_some_and(|url| url.origin() == telegram_origin)
+                {
+                    reqwest::redirect::Policy::default().redirect(attempt)
+                } else {
+                    attempt.stop()
+                }
+            }))
+            .build()?;
         Ok(Self { token, base, http })
+    }
+
+    pub(crate) fn http(&self) -> &reqwest::Client {
+        &self.http
     }
 
     pub fn redact(&self, s: &str) -> String {

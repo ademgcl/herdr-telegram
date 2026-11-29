@@ -24,6 +24,7 @@ mod e2e_blocked;
 mod e2e_delivery;
 #[path = "e2e_fleet_tests.rs"]
 mod e2e_fleet;
+mod fleet_dashboard_fake;
 #[cfg(test)]
 #[path = "e2e_handler_tests.rs"]
 mod e2e_handler;

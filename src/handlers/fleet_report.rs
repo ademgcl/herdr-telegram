@@ -39,7 +39,15 @@ pub(super) async fn handle_option(s: &AppState, cb: &Value, data: &str) {
         // The original keyboard can be restored if lookup or save fails.
         let _ = tokio::time::timeout(Duration::from_secs(1), s.tg.strip_buttons(chat, mid)).await;
     }
-    match save_option(fleet, data, question, keyboard.map(Vec::as_slice)).await {
+    match save_option(
+        fleet,
+        s.tg.http(),
+        data,
+        question,
+        keyboard.map(Vec::as_slice),
+    )
+    .await
+    {
         Ok(option) => {
             s.tg.answer_callback(id, Some("Fleet answer saved.")).await;
             s.tg.edit_msg(
@@ -72,6 +80,7 @@ fn option_indices(data: &str) -> Option<(u64, usize, usize)> {
 
 async fn save_option(
     fleet: &Fleet,
+    http: &reqwest::Client,
     data: &str,
     question_message: &str,
     keyboard: Option<&[Value]>,
@@ -99,9 +108,10 @@ async fn save_option(
     {
         return Err("Fleet callback option changed".into());
     }
-    // The update can be replayed before its offset is acknowledged.
-    if !report.has_answer(ask, option) {
-        fleet.answer(id, &ask.id, option).await?;
+    // An older coordinator answer does not satisfy an owner's tap.
+    // An already-saved human answer covers update replay.
+    if !report.has_human_answer(ask, option) {
+        fleet.answer(http, id, &ask.id, option).await?;
     }
     Ok(option.clone())
 }
@@ -125,7 +135,7 @@ pub(crate) async fn handle_reply(s: &AppState, chat: i64, msg: &Value) -> bool {
         .filter(|&thread| thread != 1);
     let ack = if text.trim().is_empty() || text.chars().count() > 4000 {
         "Fleet replies must be 1–4000 characters."
-    } else if fleet.reply(id, text).await.is_ok() {
+    } else if fleet.reply(s.tg.http(), id, text).await.is_ok() {
         "✓ Fleet reply saved."
     } else {
         "Couldn't save Fleet reply."

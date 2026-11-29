@@ -1,15 +1,23 @@
-use super::{Harness, OWNER};
+use super::{
+    Harness, OWNER,
+    fleet_dashboard_fake::{FakeDashboard, Request},
+};
 use crate::fleet::Fleet;
 use serde_json::{Value, json};
 use std::{
     fs,
     os::unix::fs::PermissionsExt,
     path::Path,
-    sync::atomic::{AtomicU64, Ordering},
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering},
+    },
 };
 
 const QUESTION: &str = "rep-example · Which one?";
 const OPTION: &str = "Second; with spaces";
+const FIRST_TOKEN: &str = "fixture-first";
+const ROTATED_TOKEN: &str = "fixture-rotated";
 
 struct FleetFixture(std::path::PathBuf);
 
@@ -35,11 +43,12 @@ impl FleetFixture {
                 "id": "rep-example",
                 "asks": [{"id": "q0", "text": "A different question?", "options": ["Only"]},
                          {"id": "scope", "text": "Which one?", "options": ["First", OPTION]}],
-                "answers": {},
+                "state": [],
             })
             .to_string(),
         )
         .unwrap();
+        fixture.set_token(FIRST_TOKEN);
         fixture.make_cli();
         fixture
     }
@@ -50,39 +59,38 @@ impl FleetFixture {
             &binary,
             r#"#!/bin/sh
 test "$(pwd -P)" = "$(cd "$FLEET_ROOT" && pwd -P)" || exit 1
-case "$1:$2:$3" in
-  reports:api:load_report)
-    cat > request.json
-    cat report.json
-    ;;
-  report:answer:*|report:reply:*)
-    if test -f fail-write; then
-      echo "internal diagnostic" >&2
-      exit 1
-    fi
-    printf '%s\000' "$@" >> writes
-    ;;
-  *) exit 1 ;;
-esac
+test "$*" = "reports api load_report" || exit 1
+cat > request.json
+cat report.json
 "#,
         )
         .unwrap();
         fs::set_permissions(binary, fs::Permissions::from_mode(0o700)).unwrap();
     }
 
-    async fn harness(&self) -> Harness {
-        Harness::start_with_config(|cfg| {
-            cfg.fleet = Some(Fleet::new(self.0.clone(), self.0.join("fleet")));
+    async fn harness(&self) -> (Harness, Arc<FakeDashboard>) {
+        let (dashboard, url) = FakeDashboard::start().await;
+        let h = Harness::start_with_config(|cfg| {
+            cfg.fleet = Some(Fleet::new(
+                self.0.clone(),
+                self.0.join("fleet"),
+                url,
+                self.0.join("board.token"),
+            ));
         })
-        .await
+        .await;
+        (h, dashboard)
     }
 
-    fn writes(&self) -> Vec<String> {
-        fs::read_to_string(self.0.join("writes"))
-            .unwrap_or_default()
-            .split_terminator('\0')
-            .map(str::to_owned)
-            .collect()
+    fn set_token(&self, token: &str) {
+        fs::write(self.0.join("board.token"), format!("{token}\n")).unwrap();
+    }
+
+    fn set_answer_author(&self, who: &str) {
+        let path = self.0.join("report.json");
+        let mut report: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        report["state"] = json!([{"type": "answer", "ask": "scope", "option": OPTION, "who": who}]);
+        fs::write(path, report.to_string()).unwrap();
     }
 }
 
@@ -120,20 +128,35 @@ fn callback_text(h: &Harness, id: &str) -> String {
         .expect("callback acknowledgement")
 }
 
+fn assert_post(request: &Request, action: &str, token: &str, body: Value) {
+    assert_eq!(request.method, "POST");
+    assert_eq!(request.path, format!("/api/reports/rep-example/{action}"));
+    assert_eq!(request.headers["x-fleet-action"], "1");
+    assert_eq!(request.headers["content-type"], "application/json");
+    assert_eq!(request.headers["cookie"], format!("fleet_t={token}"));
+    assert!(!request.headers.contains_key("origin"));
+    assert_eq!(request.body, body);
+}
+
 #[tokio::test]
 async fn fleet_option_records_owner_choice_and_removes_buttons() {
     let fleet = FleetFixture::new();
-    let h = fleet.harness().await;
+    let (h, dashboard) = fleet.harness().await;
     let rejected = tap(&h, "non-owner", OWNER + 1, OPTION).await;
     assert_eq!(callback_text(&h, &rejected), "Only a bot owner can answer.");
-    assert!(fleet.writes().is_empty());
+    assert!(dashboard.requests().is_empty());
     assert!(h.calls("editMessageReplyMarkup").is_empty());
 
+    fleet.set_answer_author("coordinator");
     let accepted = tap(&h, "owner", OWNER, OPTION).await;
     assert_eq!(callback_text(&h, &accepted), "Fleet answer saved.");
-    assert_eq!(
-        fleet.writes(),
-        ["report", "answer", "rep-example", "scope", OPTION]
+    let posts = dashboard.requests();
+    assert_eq!(posts.len(), 1);
+    assert_post(
+        &posts[0],
+        "answer",
+        FIRST_TOKEN,
+        json!({"ask": "scope", "option": OPTION}),
     );
     let request: Value =
         serde_json::from_slice(&fs::read(fleet.0.join("request.json")).unwrap()).unwrap();
@@ -148,30 +171,31 @@ async fn fleet_option_records_owner_choice_and_removes_buttons() {
     assert_eq!(edits[0].body["reply_markup"]["inline_keyboard"], json!([]));
     assert!(h.herdr.calls().is_empty());
 
-    let report_path = fleet.0.join("report.json");
-    let mut report: Value = serde_json::from_slice(&fs::read(&report_path).unwrap()).unwrap();
-    report["answers"]["scope"] = json!(OPTION);
-    fs::write(report_path, report.to_string()).unwrap();
+    fleet.set_answer_author("you");
     let replay = tap(&h, "replay", OWNER, OPTION).await;
     assert_eq!(callback_text(&h, &replay), "Fleet answer saved.");
-    assert_eq!(
-        fleet.writes(),
-        ["report", "answer", "rep-example", "scope", OPTION]
-    );
+    assert_eq!(dashboard.requests().len(), 1);
 }
 
 #[tokio::test]
-async fn fleet_option_rejects_changed_buttons_and_recovers_after_cli_failure() {
+async fn fleet_option_rejects_changed_buttons_and_restores_them_after_write_failure() {
     let fleet = FleetFixture::new();
-    let h = fleet.harness().await;
+    let (h, dashboard) = fleet.harness().await;
     let stale = tap(&h, "changed-option", OWNER, "Old option").await;
     assert_eq!(callback_text(&h, &stale), "Couldn't save Fleet answer.");
-    assert!(fleet.writes().is_empty());
+    assert!(dashboard.requests().is_empty());
 
-    fs::write(fleet.0.join("fail-write"), "").unwrap();
-    let error = tap(&h, "cli-error", OWNER, OPTION).await;
-    assert_eq!(callback_text(&h, &error), "Couldn't save Fleet answer.");
-    assert!(fleet.writes().is_empty());
+    // Neither HTTP 200 without confirmation nor a non-200 response counts.
+    dashboard.respond(200, json!({"ok": false, "out": FIRST_TOKEN}));
+    let refused = tap(&h, "failed-write", OWNER, OPTION).await;
+    assert_eq!(callback_text(&h, &refused), "Couldn't save Fleet answer.");
+    dashboard.respond(401, json!({"ok": true, "out": FIRST_TOKEN}));
+    let unauthorized = tap(&h, "unauthorized", OWNER, OPTION).await;
+    assert_eq!(
+        callback_text(&h, &unauthorized),
+        "Couldn't save Fleet answer."
+    );
+    assert_eq!(dashboard.requests().len(), 2);
     assert!(h.calls("editMessageText").is_empty());
     let markup = h.calls("editMessageReplyMarkup");
     assert_eq!(
@@ -183,7 +207,7 @@ async fn fleet_option_rejects_changed_buttons_and_recovers_after_cli_failure() {
 #[tokio::test]
 async fn fleet_reply_records_owner_text_and_checks_character_limit() {
     let fleet = FleetFixture::new();
-    let h = fleet.harness().await;
+    let (h, dashboard) = fleet.harness().await;
     let answered = format!("{QUESTION}\n\n✓ {OPTION}");
     let reply = |text: &str| {
         h.message(json!({
@@ -195,12 +219,12 @@ async fn fleet_reply_records_owner_text_and_checks_character_limit() {
     let mut outsider = reply("Do not record");
     outsider["from"]["id"] = json!(OWNER + 1);
     h.update(outsider).await;
-    assert!(fleet.writes().is_empty());
+    assert!(dashboard.requests().is_empty());
     assert!(h.sends().is_empty());
 
     let too_long = "ş".repeat(4001);
     h.update(reply(&too_long)).await;
-    assert!(fleet.writes().is_empty());
+    assert!(dashboard.requests().is_empty());
     assert_eq!(
         h.sends()[0].text(),
         "Fleet replies must be 1–4000 characters."
@@ -208,8 +232,29 @@ async fn fleet_reply_records_owner_text_and_checks_character_limit() {
 
     let body = format!("{}\nSon", "ş".repeat(3996));
     h.update(reply(&body)).await;
-    assert_eq!(fleet.writes(), ["report", "reply", "rep-example", &body]);
+    let posts = dashboard.requests();
+    assert_eq!(posts.len(), 1);
+    assert_post(&posts[0], "reply", FIRST_TOKEN, json!({"text": body}));
     assert_eq!(h.sends()[1].text(), "✓ Fleet reply saved.");
     assert_eq!(h.sends()[1].body["message_thread_id"], h.thread);
     assert!(h.herdr.calls().is_empty());
+
+    fleet.set_token(ROTATED_TOKEN);
+    h.update(reply("Follow-up")).await;
+    let posts = dashboard.requests();
+    assert_eq!(posts.len(), 2);
+    assert_post(
+        &posts[1],
+        "reply",
+        ROTATED_TOKEN,
+        json!({"text": "Follow-up"}),
+    );
+
+    fs::remove_file(fleet.0.join("board.token")).unwrap();
+    h.update(reply("Missing token")).await;
+    assert_eq!(dashboard.requests().len(), 2);
+    assert_eq!(
+        h.sends().last().unwrap().text(),
+        "Couldn't save Fleet reply."
+    );
 }

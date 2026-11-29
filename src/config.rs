@@ -150,6 +150,28 @@ fn fleet_config(file: &HashMap<String, String>) -> Res<Option<Fleet>> {
     if root.trim().is_empty() {
         return Ok(None);
     }
+    let dashboard = env_or_file_with(file, "FLEET_DASHBOARD_URL").unwrap_or_default();
+    if dashboard.trim().is_empty() {
+        return Ok(None);
+    }
+    let dashboard = reqwest::Url::parse(dashboard.trim())
+        .ok()
+        .filter(|url| {
+            matches!(url.scheme(), "http" | "https")
+                && url.host().is_some()
+                && url.username().is_empty()
+                && url.password().is_none()
+                && url.query().is_none()
+                && url.fragment().is_none()
+        })
+        .ok_or(
+            "FLEET_DASHBOARD_URL must be an HTTP(S) base URL without credentials, query or fragment",
+        )?;
+    let token_file = env_or_file_with(file, "FLEET_DASHBOARD_TOKEN_FILE").unwrap_or_default();
+    let token_file = match token_file.trim() {
+        "" => "~/.local/state/omni-fleet/dashboard.token",
+        path => path,
+    };
     let root = std::path::absolute(fleet_path(root.trim())?)?;
     let bin = env_or_file_with(file, "FLEET_BIN").unwrap_or_default();
     let bin = match bin.trim() {
@@ -157,7 +179,7 @@ fn fleet_config(file: &HashMap<String, String>) -> Res<Option<Fleet>> {
         path if path.contains('/') => std::path::absolute(fleet_path(path)?)?,
         name => PathBuf::from(name),
     };
-    Ok(Some(Fleet::new(root, bin)))
+    Ok(Some(Fleet::new(root, bin, dashboard, fleet_path(token_file)?)))
 }
 
 pub fn cfg_from_env() -> Res<Cfg> {

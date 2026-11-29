@@ -27,12 +27,14 @@ cp .env.example .env  # fill in below
 | `TELEGRAM_FORUM_CHAT_ID` | supergroup id, full negative form (omit for DM-only; alias `TELEGRAM_GROUP_CHAT_ID`) |
 | `HERDR_SOCKET` | optional, default `~/.config/herdr/herdr.sock` |
 | `HERDR_TELEGRAM_SKIP_WORKSPACES` | optional, comma-separated exact Herdr workspace labels. The bot skips their topics, cards, and alerts. |
-| `FLEET_ROOT` | optional, Fleet repository root. Enables owner answers to report questions mirrored by Fleet. |
-| `FLEET_BIN` | optional, default `fleet`. Use an absolute executable path if launchd cannot find it on `PATH`. |
+| `FLEET_ROOT` | optional, Fleet repository root. Set together with the dashboard URL to enable report answers. |
+| `FLEET_BIN` | optional, default `fleet`. Used to look up report questions. |
+| `FLEET_DASHBOARD_URL` | Fleet dashboard base URL, without the sign-in query. Set with `FLEET_ROOT` to enable report answers. |
+| `FLEET_DASHBOARD_TOKEN_FILE` | optional, default `~/.local/state/omni-fleet/dashboard.token`. Read on each write. |
 | `HERDR_STATE_DIR` | optional, state dir (default: launch directory — all runs must share one) |
 | `HERDR_TG_PORT` | optional, guard port (default `47319`) |
 
-Owners can tap an option on a mirrored Fleet report question or reply to the question message with up to 4,000 characters of text.
+Owners can tap an option on a mirrored Fleet report question or reply with up to 4,000 characters of text. The dashboard saves both as human answers.
 
 ## Run
 
