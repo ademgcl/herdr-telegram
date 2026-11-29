@@ -105,3 +105,31 @@ async fn save_option(
     }
     Ok(option.clone())
 }
+
+pub(crate) async fn handle_reply(s: &AppState, chat: i64, msg: &Value) -> bool {
+    let (Some(fleet), Some(question), Some(text)) = (
+        &s.cfg.fleet,
+        msg["reply_to_message"]["text"].as_str(),
+        msg["text"].as_str(),
+    ) else {
+        return false;
+    };
+    if msg["reply_to_message"]["from"]["is_bot"].as_bool() == Some(false) {
+        return false;
+    }
+    let Some(id) = question_id(question) else {
+        return false;
+    };
+    let thread = msg["message_thread_id"]
+        .as_i64()
+        .filter(|&thread| thread != 1);
+    let ack = if text.trim().is_empty() || text.chars().count() > 4000 {
+        "Fleet replies must be 1–4000 characters."
+    } else if fleet.reply(id, text).await.is_ok() {
+        "✓ Fleet reply saved."
+    } else {
+        "Couldn't save Fleet reply."
+    };
+    s.tg.send_msg(chat, thread, ack, None).await;
+    true
+}

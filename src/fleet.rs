@@ -79,6 +79,11 @@ impl Fleet {
         Ok(())
     }
 
+    pub(crate) async fn reply(&self, id: &str, text: &str) -> Res<()> {
+        self.run(&["report", "reply", id, text], None).await?;
+        Ok(())
+    }
+
     async fn run(&self, args: &[&str], input: Option<Vec<u8>>) -> Res<Vec<u8>> {
         let capture = input.is_some();
         let mut child = Command::new(&self.bin)

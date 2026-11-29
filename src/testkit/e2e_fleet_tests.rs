@@ -179,3 +179,37 @@ async fn fleet_option_rejects_changed_buttons_and_recovers_after_cli_failure() {
         OPTION
     );
 }
+
+#[tokio::test]
+async fn fleet_reply_records_owner_text_and_checks_character_limit() {
+    let fleet = FleetFixture::new();
+    let h = fleet.harness().await;
+    let answered = format!("{QUESTION}\n\n✓ {OPTION}");
+    let reply = |text: &str| {
+        h.message(json!({
+            "reply_to_message": {"text": answered, "from": {"is_bot": true}},
+            "text": text,
+        }))
+    };
+
+    let mut outsider = reply("Do not record");
+    outsider["from"]["id"] = json!(OWNER + 1);
+    h.update(outsider).await;
+    assert!(fleet.writes().is_empty());
+    assert!(h.sends().is_empty());
+
+    let too_long = "ş".repeat(4001);
+    h.update(reply(&too_long)).await;
+    assert!(fleet.writes().is_empty());
+    assert_eq!(
+        h.sends()[0].text(),
+        "Fleet replies must be 1–4000 characters."
+    );
+
+    let body = format!("{}\nSon", "ş".repeat(3996));
+    h.update(reply(&body)).await;
+    assert_eq!(fleet.writes(), ["report", "reply", "rep-example", &body]);
+    assert_eq!(h.sends()[1].text(), "✓ Fleet reply saved.");
+    assert_eq!(h.sends()[1].body["message_thread_id"], h.thread);
+    assert!(h.herdr.calls().is_empty());
+}

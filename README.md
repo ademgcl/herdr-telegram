@@ -32,6 +32,8 @@ cp .env.example .env  # fill in below
 | `HERDR_STATE_DIR` | optional, state dir (default: launch directory — all runs must share one) |
 | `HERDR_TG_PORT` | optional, guard port (default `47319`) |
 
+Owners can tap an option on a mirrored Fleet report question or reply to the question message with up to 4,000 characters of text.
+
 ## Run
 
 ```sh

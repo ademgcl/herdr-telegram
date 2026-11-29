@@ -205,9 +205,15 @@ pub async fn handle_update(s: AppState, u: &Value) {
         return;
     }
 
-    if chat_type == "private" && chat_id == from {
+    let private = chat_type == "private" && chat_id == from;
+    let group = matches!(chat_type, "supergroup" | "group");
+    if (private || group) && crate::handlers::fleet_report::handle_reply(&s, chat_id, msg).await {
+        return;
+    }
+
+    if private {
         handle_dm_message(s, chat_id, msg).await;
-    } else if chat_type == "supergroup" || chat_type == "group" {
+    } else if group {
         if let Some(forum_id) = s.cfg.forum {
             if chat_id == forum_id {
                 handle_forum_message(s, chat_id, msg).await;
