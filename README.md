@@ -28,13 +28,17 @@ cp .env.example .env  # fill in below
 | `HERDR_SOCKET` | optional, default `~/.config/herdr/herdr.sock` |
 | `HERDR_TELEGRAM_SKIP_WORKSPACES` | optional, comma-separated exact Herdr workspace labels. The bot skips their topics, cards, and alerts. |
 | `FLEET_ROOT` | optional, Fleet repository root. Set together with the dashboard URL to enable report answers. |
-| `FLEET_BIN` | optional, default `fleet`. Used to look up report questions. |
+| `FLEET_BIN` | optional, default `fleet`. Used for report lookup and voice delivery. |
 | `FLEET_DASHBOARD_URL` | Fleet dashboard base URL, without the sign-in query. Set with `FLEET_ROOT` to enable report answers. |
 | `FLEET_DASHBOARD_TOKEN_FILE` | optional, default `~/.local/state/omni-fleet/dashboard.token`. Read on each write. |
 | `HERDR_STATE_DIR` | optional, state dir (default: launch directory — all runs must share one) |
 | `HERDR_TG_PORT` | optional, guard port (default `47319`) |
 
 Owners can tap an option on a mirrored Fleet report question or reply with up to 4,000 characters of text. The dashboard saves both as human answers.
+
+In the primary owner DM (`TELEGRAM_CHAT_ID`), use `/liste` for pending decisions, `bana at` or `/dinle` for the oldest ones (default 5), and `/dinle ID` for a specific report. Declare projects and their workspace labels in Fleet. Skipped workspaces and projects with `telegram_mirror = false` are excluded.
+
+Use the same Telegram bot and chat in Fleet. Configure Fleet speech and `fleet report speak ID --telegram`, leaving `[speech] telegram_commands = false` so only this bot polls.
 
 ## Run
 

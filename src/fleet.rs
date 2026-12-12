@@ -1,4 +1,5 @@
 //! Fleet report lookup via CLI and human answers via the dashboard.
+mod voice;
 use crate::types::Res;
 use reqwest::{Client, StatusCode, Url, header};
 use serde::Deserialize;
@@ -12,6 +13,8 @@ pub(crate) const QUESTION_SEPARATOR: &str = " · ";
 pub(crate) struct Fleet {
     root: PathBuf,
     bin: PathBuf,
+    pub(crate) chat: Option<i64>,
+    pub(crate) delivery: std::sync::Arc<tokio::sync::Semaphore>,
     dashboard: Url,
     dashboard_token_file: PathBuf,
 }
@@ -42,24 +45,30 @@ impl Report {
 
 pub(crate) fn question_id(text: &str) -> Option<&str> {
     let (id, _) = text.split_once(QUESTION_SEPARATOR)?;
-    (!id.is_empty()
+    valid_id(id).then_some(id)
+}
+
+fn valid_id(id: &str) -> bool {
+    !id.is_empty()
         && id.len() <= 80
         && id
             .bytes()
-            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-'))
-    .then_some(id)
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
 }
 
 impl Fleet {
     pub(crate) fn new(
         root: PathBuf,
         bin: PathBuf,
+        chat: Option<i64>,
         dashboard: Url,
         dashboard_token_file: PathBuf,
     ) -> Self {
         Self {
             root,
             bin,
+            chat,
+            delivery: std::sync::Arc::new(tokio::sync::Semaphore::new(1)),
             dashboard,
             dashboard_token_file,
         }
@@ -76,16 +85,29 @@ impl Fleet {
     }
 
     pub(crate) async fn load_report(&self, id: &str) -> Res<Report> {
-        // The plural subcommand exposes Fleet's structured report API.
-        let input = serde_json::to_vec(&json!({"root": self.root, "args": [id, false]}))?;
-        let mut child = Command::new(&self.bin)
-            .current_dir(&self.root)
+        let report: Report = self.api("load_report", json!([id, false])).await?;
+        if report.id != id {
+            return Err("Fleet report ID mismatch".into());
+        }
+        Ok(report)
+    }
+
+    fn command(&self) -> Command {
+        let mut cmd = Command::new(&self.bin);
+        cmd.current_dir(&self.root)
             .env("FLEET_ROOT", &self.root)
-            .args(["reports", "api", "load_report"])
+            .kill_on_drop(true)
+            .stderr(Stdio::null());
+        cmd
+    }
+
+    async fn api<T: serde::de::DeserializeOwned>(&self, method: &str, args: Value) -> Res<T> {
+        let input = serde_json::to_vec(&json!({"root": self.root, "args": args}))?;
+        let mut child = self
+            .command()
+            .args(["reports", "api", method])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .kill_on_drop(true)
             .spawn()?;
         let output = tokio::time::timeout(Duration::from_secs(5), async {
             if let Some(mut stdin) = child.stdin.take() {
@@ -97,11 +119,7 @@ impl Fleet {
         if !output.status.success() {
             return Err("Fleet command failed".into());
         }
-        let report: Report = serde_json::from_slice(&output.stdout)?;
-        if report.id != id {
-            return Err("Fleet report ID mismatch".into());
-        }
-        Ok(report)
+        Ok(serde_json::from_slice(&output.stdout)?)
     }
 
     pub(crate) async fn answer(&self, http: &Client, id: &str, ask: &str, option: &str) -> Res<()> {

@@ -179,7 +179,14 @@ fn fleet_config(file: &HashMap<String, String>) -> Res<Option<Fleet>> {
         path if path.contains('/') => std::path::absolute(fleet_path(path)?)?,
         name => PathBuf::from(name),
     };
-    Ok(Some(Fleet::new(root, bin, dashboard, fleet_path(token_file)?)))
+    let chat = env_or_file_with(file, "TELEGRAM_CHAT_ID").and_then(|id| id.trim().parse().ok());
+    Ok(Some(Fleet::new(
+        root,
+        bin,
+        chat,
+        dashboard,
+        fleet_path(token_file)?,
+    )))
 }
 
 pub fn cfg_from_env() -> Res<Cfg> {

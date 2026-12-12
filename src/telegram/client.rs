@@ -179,6 +179,8 @@ impl TelegramClient {
             "keys",
             "send raw keys: `/keys y enter` here, `/keys <pane> ...` in DM (topic/DM)",
         ),
+        ("dinle", "Fleet voice notes, optionally by ID (primary DM)"),
+        ("liste", "pending Fleet decisions (primary DM)"),
         ("help", "how to drive agents from here"),
     ];
 

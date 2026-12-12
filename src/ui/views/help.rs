@@ -4,6 +4,7 @@ use super::super::GENERAL_HINT;
 
 pub fn help_text() -> &'static str {
     "`/new`     what works here: the commands for this surface\n\
+     `/dinle [id]` or `bana at`  Fleet voice notes   `/liste`  pending decisions (primary DM)\n\
      `/shape [on|off]`  phone-shape replies (long text split, tables bulleted)\n\
      `/agents`   control panel: spaces, agents, ➕ spawn\n\
      `/spawn <kind> [space]`   spawn a new agent\n\
@@ -161,6 +162,7 @@ pub fn new_index(scope: Scope) -> String {
             "`/read` `/status` `/model` `/history`  need a topic or DM — open one first.",
         ),
         Scope::Dm => concat!(
+            "`/liste`  Fleet decisions   `/dinle [id]`  request audio (primary DM)\n",
             "`/read [n]`  recent output      `/status`   refresh status\n",
             "`/card`  re-post the buttons   `/esc`      dismiss if blocked\n",
             "`/model`  model picker         `/quit`     back to a shell\n",

@@ -207,6 +207,10 @@ pub async fn handle_update(s: AppState, u: &Value) {
 
     let private = chat_type == "private" && chat_id == from;
     let group = matches!(chat_type, "supergroup" | "group");
+    // A listening command must never become an answer to a mirrored question.
+    if private && crate::handlers::fleet_voice::handle(&s, chat_id, msg) {
+        return;
+    }
     if (private || group) && crate::handlers::fleet_report::handle_reply(&s, chat_id, msg).await {
         return;
     }

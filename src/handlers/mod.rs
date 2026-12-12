@@ -18,6 +18,7 @@ pub mod esc_ack;
 pub mod esc_guard;
 pub mod escape;
 pub(crate) mod fleet_report;
+pub(crate) mod fleet_voice;
 pub mod forum;
 pub mod forum_control;
 pub mod forum_topic;

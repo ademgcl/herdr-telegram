@@ -59,7 +59,12 @@ impl FleetFixture {
             &binary,
             r#"#!/bin/sh
 test "$(pwd -P)" = "$(cd "$FLEET_ROOT" && pwd -P)" || exit 1
-test "$*" = "reports api load_report" || exit 1
+case "$*" in
+  "reports api list_reports") cat > list-request.json; cat list.json; exit ;;
+  "report speak "*' --telegram') echo "$*" >> spoken; exit ;;
+  "reports api load_report") ;;
+  *) exit 1 ;;
+esac
 cat > request.json
 cat report.json
 "#,
@@ -69,14 +74,23 @@ cat report.json
     }
 
     async fn harness(&self) -> (Harness, Arc<FakeDashboard>) {
+        self.configured(|_| {}).await
+    }
+
+    async fn configured(
+        &self,
+        setup: impl FnOnce(&mut crate::config::Cfg),
+    ) -> (Harness, Arc<FakeDashboard>) {
         let (dashboard, url) = FakeDashboard::start().await;
         let h = Harness::start_with_config(|cfg| {
             cfg.fleet = Some(Fleet::new(
                 self.0.clone(),
                 self.0.join("fleet"),
+                Some(OWNER),
                 url,
                 self.0.join("board.token"),
             ));
+            setup(cfg);
         })
         .await;
         (h, dashboard)
@@ -256,5 +270,111 @@ async fn fleet_reply_records_owner_text_and_checks_character_limit() {
     assert_eq!(
         h.sends().last().unwrap().text(),
         "Couldn't save Fleet reply."
+    );
+}
+
+async fn dm(h: &Harness, from: i64, text: &str) {
+    let mut msg = h.message(json!({"text": text}));
+    msg["from"]["id"] = json!(from);
+    msg["chat"] = json!({"id": from, "type":"private"});
+    msg.as_object_mut().unwrap().remove("message_thread_id");
+    h.update(msg).await;
+    // The router acquires before spawning. Wait for the actual delivery, without sleeps.
+    let gate = &h.s.cfg.fleet.as_ref().unwrap().delivery;
+    let _done = tokio::time::timeout(std::time::Duration::from_secs(5), gate.acquire())
+        .await
+        .unwrap()
+        .unwrap();
+}
+
+#[tokio::test]
+async fn fleet_voice_only_primary_dm_and_visible_projects() {
+    let fleet = FleetFixture::new();
+    let (h, _) = fleet
+        .configured(|cfg| {
+            cfg.skip_workspaces = crate::herdr::workspace_filter::WorkspaceFilter::parse("blocked");
+            let dm = cfg.forum.take().unwrap();
+            cfg.owners.push(dm);
+            cfg.fleet.as_mut().unwrap().chat = Some(dm);
+        })
+        .await;
+    let config = fleet.0.join(".fleet/config.toml");
+    fs::write(
+        &config,
+        r#"
+[speech]
+telegram_limit = 1
+[[project]]
+name = "visible"
+workspaces = []
+[[project]]
+name = "hidden"
+[[project]]
+name = "hidden"
+telegram_mirror = false
+[[project]]
+name = "alias"
+workspaces = ["other", "blocked"]
+[[project]]
+name = "blocked"
+"#,
+    )
+    .unwrap();
+    let row = |id: &str, project: &str| {
+        json!({"id":id,"project":project,"title":format!("Title {id}"),
+        "open_asks":1,"archived":false,"obsolete":false})
+    };
+    let mut closed = row("closed", "visible");
+    closed["open_asks"] = json!(0);
+    let mut retired = row("retired", "visible");
+    retired["archived"] = json!(true);
+    let rows = json!([
+        row("new", "visible"),
+        row("old", "visible"),
+        closed,
+        retired,
+        row("secret", "hidden"),
+        row("skip", "alias"),
+        row("direct", "blocked"),
+        row("unknown", "missing")
+    ]);
+    fs::write(fleet.0.join("list.json"), rows.to_string()).unwrap();
+    let spoken = fleet.0.join("spoken");
+    for outsider in [OWNER + 1, OWNER] {
+        dm(&h, outsider, "/liste").await;
+        dm(&h, outsider, "bana at").await;
+    }
+    assert!(!fleet.0.join("list-request.json").exists());
+    assert!(h.sends().is_empty());
+    dm(&h, h.chat, "/liste").await;
+    assert_eq!(h.sends()[0].text(), "old · Title old\nnew · Title new");
+    for id in ["secret", "skip", "direct", "unknown", "../old"] {
+        dm(&h, h.chat, &format!("/dinle {id}")).await;
+        assert_eq!(h.sends().last().unwrap().text(), "rapor bulunamadı");
+    }
+    assert!(!spoken.exists());
+    assert!(!fleet.0.join("request.json").exists());
+    for (cmd, id) in [("bana at", "old"), ("/dinle", "old"), ("/dinle new", "new")] {
+        fs::write(fleet.0.join("report.json"), row(id, "visible").to_string()).unwrap();
+        dm(&h, h.chat, cmd).await;
+    }
+    let expected =
+        "report speak old --telegram\nreport speak old --telegram\nreport speak new --telegram\n";
+    assert_eq!(fs::read_to_string(&spoken).unwrap(), expected);
+    fs::write(fleet.0.join("report.json"), row("new", "alias").to_string()).unwrap();
+    dm(&h, h.chat, "/dinle new").await;
+    fs::write(fleet.0.join("list.json"), "[]").unwrap();
+    dm(&h, h.chat, "/dinle").await;
+    assert_eq!(h.sends().last().unwrap().text(), "bekleyen karar yok");
+    fs::write(&config, "[").unwrap();
+    dm(&h, h.chat, "/liste").await;
+    dm(&h, h.chat, "bana at").await;
+    assert_eq!(fs::read_to_string(spoken).unwrap(), expected);
+    assert_eq!(h.sends().len(), 10);
+    assert!(
+        h.sends()
+            .iter()
+            .skip(8)
+            .all(|m| m.text() == "Fleet isteği tamamlanamadı.")
     );
 }

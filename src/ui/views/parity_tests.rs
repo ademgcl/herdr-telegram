@@ -7,6 +7,8 @@ fn test_dm_help_lists_every_dm_command() {
     let help = help_text();
     for cmd in [
         "/new",
+        "/dinle",
+        "/liste",
         "/shape",
         "/agents",
         "/spawn",
@@ -180,6 +182,8 @@ fn test_dm_help_matches_dm_router() {
         help_text(),
         &[
             "/new",
+            "/dinle",
+            "/liste",
             "/shape",
             "/agents",
             "/spawn",

@@ -236,7 +236,19 @@ fn test_menu_names_tags_and_no_alias() {
         .iter()
         .map(|(c, _)| *c)
         .collect();
-    assert_eq!(names.len(), tagged.len() + global.len() + 1, "menu grew?");
+    let private = ["dinle", "liste"];
+    for cmd in private {
+        assert!(
+            TelegramClient::MENU_COMMANDS
+                .iter()
+                .any(|(name, desc)| *name == cmd && desc.contains("(primary DM)"))
+        );
+    }
+    assert_eq!(
+        names.len(),
+        tagged.len() + global.len() + private.len() + 1,
+        "menu grew?"
+    );
     for cmd in tagged {
         let desc = TelegramClient::MENU_COMMANDS
             .iter()
