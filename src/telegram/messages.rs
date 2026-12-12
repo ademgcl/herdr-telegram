@@ -14,6 +14,20 @@ pub use super::errors::{edit_gone, is_effect_rejection};
 pub use super::markup::{build_edit_msg_params, build_send_msg_params};
 
 impl TelegramClient {
+    pub(crate) async fn compact_post(
+        &self,
+        chat: i64,
+        thread: i64,
+        text: &str,
+        kb: Option<Value>,
+    ) -> Res<i64> {
+        let params = build_send_msg_params(chat, Some(thread), text, kb, None, true);
+        self.call("sendMessage", params, Duration::from_secs(10))
+            .await?["message_id"]
+            .as_i64()
+            .ok_or_else(|| "missing message id".into())
+    }
+
     pub async fn send_msg(
         &self,
         chat_id: i64,

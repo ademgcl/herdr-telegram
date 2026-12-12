@@ -17,13 +17,21 @@ pub(crate) fn handle(s: &AppState, chat: i64, msg: &Value) -> bool {
         "/dinle" => (false, words.next().map(str::to_owned)),
         _ => return false,
     };
+    start(s, chat, list, id, words.next().is_some());
+    true
+}
+
+pub(crate) fn request(s: &AppState, from: i64, list: bool) {
+    start(s, from, list, None, false);
+}
+
+fn start(s: &AppState, chat: i64, list: bool, id: Option<String>, invalid: bool) {
     let Some(fleet) = &s.cfg.fleet else {
-        return true;
+        return;
     };
     if fleet.chat != Some(chat) {
-        return true;
+        return;
     }
-    let invalid = words.next().is_some();
     // Do not stall the update pump or queue duplicate batches while speech is running.
     let permit = fleet.delivery.clone().try_acquire_owned();
     let s = s.clone();
@@ -45,7 +53,6 @@ pub(crate) fn handle(s: &AppState, chat: i64, msg: &Value) -> bool {
                 .await;
         }
     });
-    true
 }
 
 async fn run(s: &AppState, chat: i64, list: bool, id: Option<&str>) -> Res<()> {

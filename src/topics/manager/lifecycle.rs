@@ -88,6 +88,10 @@ impl TopicManager {
                 false
             }
         };
+        if ok && self.compact {
+            self.remove_mapping_if_thread(pane, thread);
+            return true;
+        }
         if ok {
             // A closed topic still sits in the forum, greyed out, forever.
             // Telegram refuses to delete an OPEN topic, so close then
@@ -114,6 +118,9 @@ impl TopicManager {
         let Some(forum) = self.forum_id else {
             return true;
         };
+        if self.compact {
+            return self.close_topic_for_thread(pane, thread).await;
+        }
         match self.tg.delete_forum_topic(forum, thread).await {
             Ok(()) => {
                 self.remove_mapping_if_thread(pane, thread);

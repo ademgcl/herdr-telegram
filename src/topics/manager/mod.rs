@@ -13,6 +13,7 @@ use std::{
 };
 
 pub struct TopicManager {
+    compact: bool,
     pub(crate) forum_id: Option<i64>,
     socket: String,
     skip_workspaces: WorkspaceFilter,
@@ -46,12 +47,23 @@ mod titles;
 pub use lifecycle::ResetNames;
 
 impl TopicManager {
-    pub fn new(forum_id: Option<i64>, tg: TelegramClient, socket: String, skip_workspaces: WorkspaceFilter) -> Self {
+    pub fn new(
+        forum_id: Option<i64>,
+        tg: TelegramClient,
+        socket: String,
+        skip_workspaces: WorkspaceFilter,
+        compact: bool,
+    ) -> Self {
         Self {
             forum_id,
             socket,
             skip_workspaces,
-            storage: TopicStorage::new(),
+            compact,
+            storage: if let Some(chat) = forum_id.filter(|_| compact) {
+                TopicStorage::at(crate::state::state_dir().join(format!("chats-{chat}.state")))
+            } else {
+                TopicStorage::new()
+            },
             tg,
             last_kind: Mutex::new(HashMap::new()),
             creating: Mutex::new(HashSet::new()),

@@ -1,6 +1,7 @@
 //! herdr-telegram: Telegram (DMs + forum topics) ↔ Herdr multiplexer
 //! over local Unix socket RPC. Init + poll/watchdog loop live here.
 mod boot;
+mod compact;
 mod config;
 mod ctl;
 mod ctl_auth;

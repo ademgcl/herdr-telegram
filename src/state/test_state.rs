@@ -72,6 +72,7 @@ pub(crate) fn isolated_state_with_config(
     // thread-local dir doubles as HOME — same value the env var carried.
     super::persist_paths::set_test_dir(path.clone());
     let mut cfg = crate::config::Cfg {
+        compact: false,
         token: "test-token".to_string(),
         socket: socket.to_string(),
         owners,

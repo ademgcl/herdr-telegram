@@ -59,6 +59,11 @@ pub fn try_begin_reset() -> Option<ResetGuard> {
 }
 
 pub async fn run_paced_reset(s: &AppState, chat: i64, thread_id: Option<i64>) {
+    if s.cfg.compact {
+        s.tg.send_silent(chat, thread_id, crate::compact::RESET)
+            .await;
+        return;
+    }
     let forum = match s.cfg.forum {
         Some(f) => f,
         None => {

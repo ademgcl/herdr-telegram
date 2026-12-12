@@ -213,6 +213,14 @@ pub(crate) async fn settle_check(s: AppState, pane: String, settled: String, arm
         consume_reset_arm(&mut *s.debounce.lock().await, &pane, armed_at);
         return;
     }
+    if let Some(compact) = &s.compact {
+        if s.pane_visible(&pane).await && !s.job_live(&pane).await {
+            compact.completed(&pane);
+            s.seen.lock().await.insert(pane.clone(), screen);
+        }
+        consume_reset_arm(&mut *s.debounce.lock().await, &pane, armed_at);
+        return;
+    }
     // Pruned topics retire the dialog before posting into the recreated topic.
     // After the guards (aborted arms mint/retire nothing); skipped on degraded spaces.
     if spaces_ok && s.topics.sync_topic_prune(&pane, &kind, raw_space).await.1 {

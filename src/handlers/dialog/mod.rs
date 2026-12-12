@@ -159,7 +159,11 @@ async fn send_with(
     // to Confirm while the tap path shows real options.
     let (q, options) = live_card(screen);
     // Store the POST-`fit_msg` text: what Telegram displays.
-    let body = crate::ui::fit_msg(&blocked_card_text(&q, &options));
+    let mut body = blocked_card_text(&q, &options);
+    if s.cfg.compact && s.cfg.forum == Some(chat) {
+        body = format!("{pane} · {body}");
+    }
+    let body = crate::ui::fit_msg(&body);
     let mid =
         s.tg.send_msg_with_effect(
             chat,

@@ -6,6 +6,7 @@ use std::{collections::HashMap, env, path::PathBuf};
 
 #[derive(Clone)]
 pub struct Cfg {
+    pub compact: bool,
     pub token: String,
     pub socket: String,
     pub owners: Vec<i64>,
@@ -289,7 +290,20 @@ pub fn cfg_from_env() -> Res<Cfg> {
             }
         });
 
+    let compact =
+        match env_or_file_with(&file, "HERDR_TELEGRAM_COMPACT")
+            .as_deref()
+            .map(str::trim)
+        {
+            None | Some("" | "0" | "false") => false,
+            Some("1" | "true") if forum.is_some() => true,
+            _ => return Err(
+                "HERDR_TELEGRAM_COMPACT requires true/false and a configured forum when enabled"
+                    .into(),
+            ),
+        };
     Ok(Cfg {
+        compact,
         token: token.trim().to_string(),
         socket,
         owners,

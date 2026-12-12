@@ -94,7 +94,7 @@ pub async fn try_finalize_blocked(
         // forum dests retire: there is nowhere to post (mappable rule
         // below would spin retry forever against a deleted topic).
         let th = if s.cfg.forum == Some(chat) {
-            match s.topics.storage.get_thread(pane) {
+            match s.decision_thread(pane) {
                 Some(cur) => Some(cur),
                 None => {
                     settle_books(s, pane, job, entry_epoch, entry_pending).await;
@@ -144,7 +144,7 @@ pub async fn try_finalize_blocked(
     // Undelivered: retry while there is somewhere to post (a pruned
     // topic mapping means the card can never land — retire instead
     // of spinning forever).
-    let mappable = s.cfg.forum.is_none() || s.topics.all_mappings().contains_key(pane);
+    let mappable = s.cfg.forum.is_none() || s.decision_thread(pane).is_some();
     if mappable {
         println!("[prompt] finalize {pane}: blocked card undelivered, retrying");
         return Some(true);

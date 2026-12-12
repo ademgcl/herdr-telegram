@@ -54,6 +54,13 @@ pub async fn handle_callback(s: AppState, cbq: &Value) {
     if !s.topic_visible(chat, thread).await {
         return;
     }
+    // Persistent panel edits retain the original date. Check live message ID and scope instead.
+    if let Some(action) = data.strip_prefix("C:") {
+        if let Some(c) = &s.compact {
+            c.tap(&s, from, chat, thread, msg_id, action).await;
+        }
+        return;
+    }
     // Stale cards must not re-execute (days-old spawn-confirm/kill taps):
     // one gate (STALE_SECS) covers both relic and merely outdated taps.
     // Dialog (B) taps are exempt — they re-validate against the live

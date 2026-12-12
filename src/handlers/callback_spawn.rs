@@ -147,7 +147,7 @@ pub(crate) async fn handle_spawn(
                 let spaces = list_workspaces(&s.cfg.socket).await.unwrap_or_default();
                 let space = ws_label(&spaces, &agent.ws);
                 // Ensure topic exists in forum group if enabled
-                if s.cfg.forum.is_some() {
+                if !s.cfg.compact && s.cfg.forum.is_some() {
                     // Fresh pane (see agents.rs): retire only on a raced prune.
                     if s.topics
                         .sync_topic_prune(&agent.pane, &agent.kind, space)
@@ -175,7 +175,7 @@ pub(crate) async fn handle_spawn(
             } else {
                 // Spawned but status unreadable (herdr blip): still land
                 // the topic + ack instead of hanging on "starting…".
-                if s.cfg.forum.is_some() {
+                if !s.cfg.compact && s.cfg.forum.is_some() {
                     let spaces = list_workspaces(&s.cfg.socket).await.unwrap_or_default();
                     let sp = ws_label(&spaces, &row.ws);
                     if s.topics.sync_topic_prune(&row.pane, &row.kind, sp).await.1 {

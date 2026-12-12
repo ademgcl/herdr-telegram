@@ -378,3 +378,39 @@ name = "blocked"
             .all(|m| m.text() == "Fleet isteği tamamlanamadı.")
     );
 }
+
+#[tokio::test]
+async fn compact_listen_uses_the_private_fleet_destination_only() {
+    let f = FleetFixture::new();
+    let (h, _) = f
+        .configured(|cfg| {
+            cfg.compact = true;
+            cfg.owners.push(OWNER + 1);
+        })
+        .await;
+    fs::write(f.0.join(".fleet/config.toml"), "[[project]]\nname='demo'\n").unwrap();
+    let row = json!({"id":"decision","project":"demo","title":"Private decision","open_asks":1,"archived":false,"obsolete":false});
+    fs::write(f.0.join("report.json"), row.to_string()).unwrap();
+    fs::write(f.0.join("list.json"), json!([row]).to_string()).unwrap();
+    let c = h.s.compact.as_ref().unwrap();
+    c.tick(&h.s).await;
+    let panel = h.sends()[0].clone();
+    assert!(panel.body.to_string().contains("C:listen"));
+    let th = panel.body["message_thread_id"].as_i64();
+    let gate = &h.s.cfg.fleet.as_ref().unwrap().delivery;
+    for from in [OWNER + 1, OWNER] {
+        c.tap(&h.s, from, h.chat, th, panel.sent_id(), "listen")
+            .await;
+        let _done = tokio::time::timeout(std::time::Duration::from_secs(5), gate.acquire())
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(f.0.join("spoken").exists(), from == OWNER);
+    }
+    assert_eq!(
+        fs::read_to_string(f.0.join("spoken")).unwrap(),
+        "report speak decision --telegram\n"
+    );
+    assert_eq!(h.sends().len(), 1);
+    assert!(!panel.body.to_string().contains("Private decision"));
+}
