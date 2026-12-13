@@ -76,7 +76,7 @@ pub async fn refresh_blocked_card(s: &AppState, pane: &str) -> bool {
     // Fail fast before slow RPCs: a missing mapping (human-deleted, mint
     // failure) stays silent until the next sync recreates the topic —
     // never burn herdr reads that can only return false below.
-    if s.cfg.forum.is_some() && !s.topics.all_mappings().contains_key(pane) {
+    if s.cfg.forum.is_some() && s.decision_thread(pane).is_none() {
         return false;
     }
     // No agent here: shells never need blocked cards (a delayed refresh
@@ -126,7 +126,7 @@ pub async fn refresh_blocked_card(s: &AppState, pane: &str) -> bool {
         // until the next sync recreates the topic (spontaneous parity).
         // Fresh read (not the pre-RPC snapshot): a remint racing the
         // slow reads must post into the NEW thread, never the dead one.
-        let Some(thread) = s.topics.all_mappings().get(pane).copied() else {
+        let Some(thread) = s.decision_thread(pane) else {
             return false;
         };
         send_with(s, forum, Some(thread), pane, &screen).await

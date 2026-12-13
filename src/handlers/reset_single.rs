@@ -76,6 +76,9 @@ pub async fn run_single_topic_reset(
     thread_id: Option<i64>,
     target: &str,
 ) -> Res<String> {
+    if s.cfg.compact {
+        return refuse_reset(s, chat, thread_id, crate::compact::RESET).await;
+    }
     let Some(forum) = s.cfg.forum else {
         return refuse_reset(s, chat, thread_id, crate::ui::RESET_FORUM_ONLY).await;
     };

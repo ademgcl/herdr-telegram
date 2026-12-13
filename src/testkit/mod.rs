@@ -15,6 +15,7 @@ pub use tg_fake::FakeTg;
 
 #[path = "asserts.rs"]
 mod asserts;
+mod compact_tests;
 #[cfg(test)]
 #[path = "e2e_blocked_tests.rs"]
 mod e2e_blocked;

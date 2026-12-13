@@ -112,7 +112,19 @@ pub(super) async fn observe_visible_status(
     // `kind != "?"` covers the Ok-with-missing-field shape as well
     // (`herdr/agents` defaults absent fields to "?" — same guard as
     // `sync_inner`'s no-mint rule).
-    if info.is_some() && kind != "?" && spaces_ok && !crate::handlers::reset::is_resetting() {
+    if let Some(c) = &s.compact
+        && matches!(new_status, "error" | "failed")
+        && old.as_deref() != Some(new_status)
+        && !silent
+    {
+        c.error(s, pane).await;
+    }
+    if (!s.cfg.compact || s.topics.storage.get_thread(pane).is_some())
+        && info.is_some()
+        && kind != "?"
+        && spaces_ok
+        && !crate::handlers::reset::is_resetting()
+    {
         // Pruned (human-deleted) topics retire the dialog: the mapping
         // is gone and the next ensure recreates card-less.
         if s.topics.sync_topic_prune(pane, &kind, raw_space).await.1 {

@@ -53,6 +53,9 @@ pub async fn reconcile(s: &AppState, silent: bool, src: &str) {
         reap_orphans(s, &mut pane_list).await;
         return;
     }
+    if let Some(compact) = &s.compact {
+        compact.tick(s).await;
+    }
     let Ok(rows) = list_agents(&s.cfg.socket).await else {
         // Degraded herdr must not stall hygiene: age-prunes (waiters,
         // guards, notice stamps, 24h intent) run without any RPC, and

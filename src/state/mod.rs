@@ -49,6 +49,7 @@ pub(crate) type Waiter = (String, std::time::Instant);
 /// sleep/RPC — all critical sections snapshot-then-drop):
 /// `status` → `last_change`, `torder` → `targets`, `pending` → `shell_gen`.
 pub struct State {
+    pub compact: Option<crate::compact::Compact>,
     pub cfg: Cfg,
     pub tg: TelegramClient,
     pub topics: TopicManager,
@@ -233,7 +234,13 @@ impl State {
 
     pub fn new(cfg: Cfg) -> Res<AppState> {
         let tg = TelegramClient::new(cfg.token.clone())?;
-        let topics = TopicManager::new(cfg.forum, tg.clone(), cfg.socket.clone(), cfg.skip_workspaces.clone());
+        let topics = TopicManager::new(
+            cfg.forum,
+            tg.clone(),
+            cfg.socket.clone(),
+            cfg.skip_workspaces.clone(),
+            cfg.compact,
+        );
         // Survive restarts: routing target must not vanish on redeploy
         let file = persist_paths::focus_file();
         let home = crate::types::home_dir();
@@ -273,6 +280,10 @@ impl State {
             },
         };
         let st = Arc::new(Self {
+            compact: cfg
+                .forum
+                .filter(|_| cfg.compact)
+                .map(crate::compact::Compact::new),
             cfg,
             tg,
             topics,

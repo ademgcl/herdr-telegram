@@ -36,7 +36,7 @@ pub(crate) async fn seed_blocked_card(
         // falls back to the forum root — stay silent until the next sync
         // recreates the topic. Single read: bind once, no contains-then-
         // get skew across lock releases.
-        let thread = s.topics.all_mappings().get(pane).copied();
+        let thread = s.decision_thread(pane);
         if thread.is_none() {
             return;
         }

@@ -144,7 +144,7 @@ pub(crate) async fn watch_stall(
     // is nowhere to post, and falling back to the old thread retries
     // forever against a deleted topic (finalize_blocked mappable parity).
     let th = if s.cfg.forum == Some(chat) {
-        match s.topics.storage.get_thread(pane) {
+        match s.decision_thread(pane) {
             Some(cur) => Some(cur),
             None => {
                 release_claim(s, pane, hit.kind, now).await;

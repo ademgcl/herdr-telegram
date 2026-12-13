@@ -266,7 +266,7 @@ async fn serve_one(sock: &mut tokio::net::TcpStream, fake: Arc<FakeTg>) -> std::
                 "file_size": 12
             }}),
             "createForumTopic" => json!({"ok": true, "result": {
-                "message_thread_id": 900, "name": "t"
+                "message_thread_id": assigned + 900, "name": "t"
             }}),
             _ => json!({"ok": true, "result": true}),
         },

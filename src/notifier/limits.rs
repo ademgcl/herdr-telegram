@@ -182,7 +182,7 @@ pub(crate) async fn scan_limits(s: &AppState) {
         if let Some(j) = &owner {
             owned_dest = Some(*j.dest.lock().await);
         }
-        let thread = s.topics.all_mappings().get(&pane).copied();
+        let thread = s.decision_thread(&pane);
         let forum_dest = s.cfg.forum.zip(thread);
         // Remap-safe (stall.rs parity): a paced reset migrates the topic
         // mid-run — buzzing the corpse thread fails or lands in the

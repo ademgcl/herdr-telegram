@@ -14,10 +14,13 @@ use crate::{
 /// instead of rendering an empty panel as healthy (a herdr outage would
 /// read as "no agents" and invite spawns into the void).
 pub(crate) async fn show_panel(s: &AppState, chat: i64, thread: Option<i64>) {
-    let (spaces, agents) = match (
-        s.visible_workspaces().await,
-        s.visible_agents().await,
-    ) {
+    if let Some(c) = &s.compact
+        && s.cfg.forum == Some(chat)
+    {
+        c.show(s, chat, thread).await;
+        return;
+    }
+    let (spaces, agents) = match (s.visible_workspaces().await, s.visible_agents().await) {
         (Ok(sp), Ok(ag)) => (sp, ag),
         _ => {
             s.tg.send_msg(chat, thread, crate::ui::HERDR_UNREACHABLE, None)
@@ -96,7 +99,11 @@ pub(crate) async fn spawn_with_arg(s: &AppState, chat: i64, thread: Option<i64>,
             let space = ws_label(&spaces, &row.ws);
             // Fresh pane: no dialog generation can exist, but a raced
             // prune still retires (uniform with every sync site).
-            let (topic_th, pruned) = s.topics.sync_topic_prune(&row.pane, &row.kind, space).await;
+            let (topic_th, pruned) = if s.cfg.compact {
+                (None, false)
+            } else {
+                s.topics.sync_topic_prune(&row.pane, &row.kind, space).await
+            };
             if pruned {
                 crate::handlers::dialog::retire_dialog(s, &row.pane).await;
             }

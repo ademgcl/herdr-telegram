@@ -2,7 +2,7 @@
 
 You're away from the desk when an agent stalls on a question. Telegram buzzes with the prompt and answer buttons — you tap one, the run continues. Start on desktop, finish on the phone.
 
-- One topic per pane: plain text is the prompt, titles sync 1:1 with Herdr.
+- Classic mode uses one topic per pane: plain text is the prompt, titles sync 1:1 with Herdr.
 - Prompts go straight to the agent (it orders concurrent input itself); `/cancel` aborts the turn.
 - Blocked agents post answer cards: tap a button or type the answer.
 
@@ -39,6 +39,16 @@ Owners can tap an option on a mirrored Fleet report question or reply with up to
 In the primary owner DM (`TELEGRAM_CHAT_ID`), use `/liste` for pending decisions, `bana at` or `/dinle` for the oldest ones (default 5), and `/dinle ID` for a specific report. Declare projects and their workspace labels in Fleet. Skipped workspaces and projects with `telegram_mirror = false` are excluded.
 
 Use the same Telegram bot and chat in Fleet. Configure Fleet speech and `fleet report speak ID --telegram`, leaving `[speech] telegram_commands = false` so only this bot polls.
+
+## Compact forum
+
+Set `HERDR_TELEGRAM_COMPACT=true` with a forum configured. Keep the same state directory across starts. The default is classic mode. Switching modes leaves the other mode's topics and mappings intact. Wait for active prompts to finish before switching.
+
+- **Kontrol Merkezi** updates one message. Use `/agents` in the forum to find it. Browse workspaces and agents eight at a time. **Sohbet aç** opens a dedicated chat. After 15 minutes idle with no pending job, the bot closes the chat and keeps its history.
+- **Karar Bekleyenler** receives blocked cards, errors and limit alerts. Answer using the card buttons. Use the typing button before a free-text answer.
+- **Raporlar** receives silent batches of recent spontaneous completions (up to 30 per scan). Replies to explicit prompts stay in their conversation. The panel's Fleet list and audio buttons deliver privately to the primary owner.
+
+Agent discovery and `/spawn` create no individual topics in compact mode. Explicit shell commands still open shell topics. Topic resets are disabled. Set the flag back to `false` to resume classic routing.
 
 ## Run
 

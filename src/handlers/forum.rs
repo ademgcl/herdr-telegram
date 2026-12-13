@@ -134,7 +134,9 @@ pub async fn handle_forum_message(s: AppState, chat: i64, msg: &Value) {
     // the verdict (single source) instead of a hardcoded flag, so the
     // two can never drift apart.
     let pane_found = thread_id.is_some_and(|th| s.topics.pane_of_thread(th).is_some());
-    if is_orphan_thread(thread_id, pane_found) {
+    if is_orphan_thread(thread_id, pane_found)
+        && !thread_id.is_some_and(|th| s.compact.as_ref().is_some_and(|c| c.hub(th)))
+    {
         s.tg.send_msg(chat, thread_id, crate::ui::UNKNOWN_TOPIC, None)
             .await;
         return;
